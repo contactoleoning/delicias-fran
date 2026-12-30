@@ -83,6 +83,7 @@ var ZONAS_INICIALES = [
 ];
 
 var HORAS_SESION = 12;
+var DIAS_RECORDAR = 30; // si se marca "Mantener la sesión en este equipo"
 var INTENTOS_MAXIMOS = 8;
 var MINUTOS_BLOQUEO = 15;
 var VUELTAS_CLAVE = 1000;
@@ -100,7 +101,10 @@ function onOpen() {
 }
 
 /** Si alguien edita la hoja a mano, el cliente también debe ver el cambio. */
-function onEdit() { CacheService.getScriptCache().remove(LLAVE_CATALOGO); }
+function onEdit() {
+  CacheService.getScriptCache().remove(LLAVE_CATALOGO);
+  subirVersion_('CATALOGO');
+}
 
 /** Crea lo que falte. Se puede repetir: no borra ni reemplaza datos. */
 function prepararHojas() {
@@ -184,6 +188,7 @@ function doPost(e) {
 
     exigirSesion_(d.token);
     switch (d.accion) {
+      case 'version': return { version: version_('CATALOGO'), versionPedidos: version_('PEDIDOS') };
       case 'estado': return estadoAdmin_();
       case 'salir': cerrarSesion_(d.token); return {};
       case 'subirFoto': return subirFoto_(d);
@@ -223,12 +228,36 @@ function cambiar_(fn) {
   return conBloqueo_(function () {
     CacheService.getScriptCache().remove(LLAVE_CATALOGO);
     var id = fn();
+    subirVersion_('CATALOGO');
     var t = leerTodo_();
     guardarCatalogo_(catalogoPublico_(t));
     var r = estadoAdmin_(t);
     if (id) r.id = id;
     return r;
   });
+}
+
+/* Versiones: cada equipo pregunta si algo cambió y solo entonces vuelve a traer los datos. */
+function version_(cual) {
+  return Number(PropertiesService.getScriptProperties().getProperty('VERSION_' + cual) || 0);
+}
+function subirVersion_(cual) {
+  PropertiesService.getScriptProperties().setProperty('VERSION_' + cual, String(Math.max(version_(cual) + 1, Date.now())));
+}
+
+/** Huella de un dato. Si no coincide con la que tenía la pantalla, otro equipo lo cambió antes. */
+function huella_(x) {
+  var t = JSON.stringify(x), h = 5381;
+  for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36) + t.length;
+}
+function huellaItem_(ent, i, precios) {
+  return huella_([i.nombre, i.oculto, i.noDisponible]
+    .concat(Object.keys(ENTIDADES[ent].campos).map(function (c) { return i[c]; }))
+    .concat(Object.keys(precios).sort().map(function (v) { return v + '=' + precios[v]; })));
+}
+function chocar_() {
+  fallar_('Esto cambió en otro equipo mientras lo editabas. Cierra esta ventana y ábrela de nuevo para ver lo último.', 'CHOQUE');
 }
 
 /** Catálogo publicado. Se guarda listo para responder rápido y se renueva con cada cambio del administrador. */
@@ -275,7 +304,7 @@ function entrar_(d) {
     cache.remove(llave);
     var token = Utilities.getUuid() + Utilities.getUuid();
     var sesiones = sesionesVigentes_();
-    sesiones[sha_(token)] = Date.now() + HORAS_SESION * 3600000;
+    sesiones[sha_(token)] = Date.now() + (d.recordar === true ? DIAS_RECORDAR * 24 : HORAS_SESION) * 3600000;
     p.setProperty('SESIONES', JSON.stringify(sesiones));
     var r = estadoAdmin_();
     r.token = token;
@@ -377,11 +406,16 @@ function leerAjustes_() {
 }
 
 function estadoAdmin_(leido) {
+  var version = version_('CATALOGO'); // antes de leer: si algo cambia justo ahora, se vuelve a traer
   var t = leido || leerTodo_();
+  t.version = version;
   Object.keys(ENTIDADES).forEach(function (e) {
     t[e].forEach(function (i) {
       i.motivoOculto = motivoOculto_(e, i, t);
       if (i.fotoId) i.fotoUrl = urlFoto_(i.fotoId);
+      var valores = {};
+      Object.keys(i.precios || {}).forEach(function (v) { valores[v] = i.precios[v].valor; });
+      i.huella = huellaItem_(e, i, valores);
     });
   });
   t.logoUrl = t.ajustes.logoFotoId ? urlFoto_(t.ajustes.logoFotoId) : '';
@@ -459,6 +493,11 @@ function guardar_(d) {
   var items = leerItems_(ent), item;
   if (nuevo.id) {
     item = buscar_(items, nuevo.id);
+    if (nuevo.huella) {
+      var valores = {};
+      if (def.variantes) leerTabla_('Precios').forEach(function (f) { if (String(f.itemId) === item.id) valores[String(f.variante)] = Number(f.precio); });
+      if (huellaItem_(ent, item, valores) !== nuevo.huella) chocar_();
+    }
   } else {
     item = { id: nuevoId_(), oculto: false, noDisponible: false,
       orden: items.reduce(function (m, i) { return Math.max(m, i.orden); }, 0) + 1 };
@@ -560,7 +599,9 @@ function guardarAjustes_(d) {
   var actual = leerAjustes_(), logoAnterior = actual.logoFotoId;
   Object.keys(d.valores || {}).forEach(function (k) {
     if (!Object.prototype.hasOwnProperty.call(AJUSTES, k)) fallar_('Ajuste desconocido.');
-    actual[k] = validar_(AJUSTES[k].tipo, d.valores[k], k, AJUSTES[k]);
+    var nuevo = validar_(AJUSTES[k].tipo, d.valores[k], k, AJUSTES[k]);
+    if (d.antes && k in d.antes && actual[k] !== d.antes[k] && actual[k] !== nuevo) chocar_();
+    actual[k] = nuevo;
   });
   escribirTabla_('Ajustes', ['clave', 'valor'], Object.keys(AJUSTES).map(function (k) {
     return { clave: k, valor: actual[k] };
@@ -727,6 +768,7 @@ function escribirPedido_(p) {
     if (p.fila > h.getMaxRows()) h.insertRowsAfter(h.getMaxRows(), 100);
   }
   h.getRange(p.fila, 1, 1, fila.length).setValues([fila]);
+  subirVersion_('PEDIDOS');
 }
 
 function nuevoPedido_(tipo, estado) {
@@ -839,13 +881,14 @@ function subirArchivoCliente_(d) {
 /* Administrador */
 
 function listaPedidos_() {
-  var todos = leerPedidos_();
-  return { pedidos: todos.sort(function (a, b) { return b.numero - a.numero; }).slice(0, 500), totalPedidos: todos.length };
+  var version = version_('PEDIDOS'), todos = leerPedidos_();
+  return { versionPedidos: version, pedidos: todos.sort(function (a, b) { return b.numero - a.numero; }).slice(0, 500), totalPedidos: todos.length };
 }
 
 function conPedido_(d, fn) {
   return conBloqueo_(function () {
     var p = buscarPedido_(d.id);
+    if (d.desde && p.estado !== d.desde) chocar_();
     fn(p);
     escribirPedido_(p);
     renovarFechas_();
@@ -895,6 +938,7 @@ function guardarCotizacion_(d) {
   var pct = validar_('numero', c.abonoPct, '', { min: 1, max: 100 });
   return conBloqueo_(function () {
     var p = c.id ? buscarPedido_(c.id) : nuevoPedido_('cotizacion', 'cotizacion');
+    if (c.id && c.antes && JSON.stringify(p.lineas) !== JSON.stringify(c.antes)) chocar_();
     if (p.estado !== 'cotizacion') fallar_('Esta cotización ya pasó a pedido y no se puede editar.');
     p.nombre = nombre; p.telefono = telefono; p.fecha = fecha; p.lineas = lineas; p.abonoPct = pct;
     p.mensaje = recortar_(c.mensaje || '').slice(0, 500);

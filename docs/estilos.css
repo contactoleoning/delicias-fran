@@ -122,3 +122,8 @@ details form.cuerpo { padding: 0; }
 .item-libre button { padding: 0; }
 a.boton { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: var(--verde); color: #fff; font: 600 14px var(--titulo); text-decoration: none; text-align: center; }
 .ver-archivo img { width: 100%; border-radius: 8px; }
+.aviso:empty { display: none; }
+/* Celular: zonas seguras del teléfono y toques sin zoom accidental */
+.barra > div { padding-top: calc(8px + env(safe-area-inset-top)); }
+button, summary, label, a { touch-action: manipulation; }
+@media (max-width: 599px) { dialog { width: 100%; } .aviso { max-width: calc(100% - 32px); } }

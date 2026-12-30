@@ -426,11 +426,16 @@
   document.addEventListener("visibilitychange", async () => {
     if (document.hidden || !C || subiendo || Date.now() - leido < 30000) return;
     try {
-      if (llave) { const l = llave, r = await enviar("verPedido", l); leido = Date.now(); if (llave === l) { enviado = r.pedido; pintar(); } return; }
+      if (llave) { const l = llave, r = await enviar("verPedido", l); leido = Date.now(); if (llave === l && JSON.stringify(r.pedido) !== JSON.stringify(enviado)) { enviado = r.pedido; pintar(); } return; }
       const r = await pedir();
       if (usarCatalogo(r.catalogo)) pintar();
     } catch (e) { /* se sigue con lo que hay; el servidor revisa al enviar */ }
   });
+  // Con la página abierta también se renueva cada minuto, salvo mientras se escribe.
+  setInterval(() => {
+    const f = document.activeElement;
+    if (Date.now() - leido > 55000 && !(f && f.matches("input:not([type=radio]):not([type=checkbox]),textarea,select"))) document.dispatchEvent(new Event("visibilitychange"));
+  }, 15000);
   window.addEventListener("hashchange", async () => { try { if (await abrirLink()) { pintar(); scrollTo(0, 0); } } catch (e) { avisar(e.message, true); } });
   iniciar();
 })();

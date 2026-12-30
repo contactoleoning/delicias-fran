@@ -3,6 +3,7 @@
   const app = document.getElementById("app");
   const LLAVE = "deliciasFranSesion";
   let D = null, pestana = "pedidos", ocupado = false;
+  let versionPedidos = 0, pendiente = false; // pendiente: llegó algo de otro equipo y falta mostrarlo
   let pedidos = null, errorPedidos = "", filtro = "activos";
   const abiertas = new Set(["Moldes"]);
   const borradores = new Map(); // secciones de Ajustes con cambios sin guardar
@@ -17,22 +18,31 @@
     return Number(t.replace(/\./g, ""));
   }
 
+  /** La sesión vive en esta pestaña, o en el equipo si se marcó "Mantener la sesión". */
+  const sesion = {
+    leer: () => sessionStorage.getItem(LLAVE) || localStorage.getItem(LLAVE),
+    guardar: (t, recordar) => { sesion.borrar(); (recordar ? localStorage : sessionStorage).setItem(LLAVE, t); },
+    borrar: () => { sessionStorage.removeItem(LLAVE); localStorage.removeItem(LLAVE); }
+  };
+
   async function api(accion, datos) {
     let r;
     try {
       // text/plain evita la consulta previa CORS, que Apps Script no responde.
       const res = await fetch(window.DELICIAS_API, {
         method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ accion, token: sessionStorage.getItem(LLAVE), ...datos })
+        body: JSON.stringify({ accion, token: sesion.leer(), ...datos })
       });
       r = await res.json();
     } catch (e) { throw new Error("Sin conexión con el servidor. Revisa tu internet e intenta de nuevo."); }
     if (!r.ok) {
-      if (r.codigo === "SESION") { sessionStorage.removeItem(LLAVE); D = null; document.querySelectorAll("dialog").forEach(d => d.close()); verEntrada(r.error); }
-      throw new Error(r.error);
+      if (r.codigo === "CHOQUE") traerCambios(true);
+      if (r.codigo === "SESION") { sesion.borrar(); D = null; document.querySelectorAll("dialog").forEach(d => d.close()); verEntrada(r.error); }
+      throw Object.assign(new Error(r.error), { codigo: r.codigo });
     }
-    if (r.datos) D = r.datos;
-    if (r.pedidos) { pedidos = r.pedidos; errorPedidos = ""; }
+    // Una respuesta atrasada no reemplaza a una más nueva.
+    if (r.datos && !(D && D.version > r.datos.version)) D = r.datos;
+    if (r.pedidos && !(pedidos && versionPedidos > r.versionPedidos)) { pedidos = r.pedidos; versionPedidos = r.versionPedidos || 0; errorPedidos = ""; }
     return r;
   }
 
@@ -45,7 +55,7 @@
     if (conTexto) boton.textContent = "Guardando…";
     try { await fn(); if (D) pintar(); if (listo) avisar(listo); }
     catch (e) { avisar(e.message, true); }
-    finally { ocupado = false; boton.disabled = false; if (conTexto && boton.isConnected) boton.textContent = texto; }
+    finally { ocupado = false; boton.disabled = false; if (conTexto && boton.isConnected) boton.textContent = texto; mostrarPendiente(); }
   }
 
   /* ---------- Entrada ---------- */
@@ -54,6 +64,7 @@
     const usuario = h("input", { autocomplete: "username", autocapitalize: "none", required: true });
     const clave = h("input", { type: "password", autocomplete: "current-password", required: true });
     const boton = h("button", { class: "principal ancho" }, "Ingresar");
+    const recordar = h("input", { type: "checkbox" });
     const ver = h("input", { type: "checkbox", onchange: () => { clave.type = ver.checked ? "text" : "password"; } });
     app.replaceChildren(h("main", { class: "entrar" },
       h("img", { src: "../logo.png", alt: "Delicias Fran, Pastelería y Repostería" }),
@@ -61,25 +72,28 @@
         ev.preventDefault();
         boton.disabled = true; boton.textContent = "Ingresando…"; error.hidden = true;
         try {
-          const r = await api("entrar", { usuario: usuario.value, clave: clave.value });
-          sessionStorage.setItem(LLAVE, r.token);
+          const r = await api("entrar", { usuario: usuario.value, clave: clave.value, recordar: recordar.checked });
+          sesion.guardar(r.token, recordar.checked);
           pintar(); traerPedidos();
         } catch (e) { error.textContent = e.message; error.hidden = false; boton.disabled = false; boton.textContent = "Ingresar"; }
       } },
         h("h1", {}, "Administrador"), error,
         h("label", { class: "campo" }, "Usuario", usuario),
-        h("div", {}, h("label", { class: "campo" }, "Clave", clave), h("label", { class: "casilla" }, ver, "Mostrar clave")),
+        h("div", {}, h("label", { class: "campo" }, "Clave", clave), h("label", { class: "casilla" }, ver, "Mostrar clave"),
+          h("label", { class: "casilla" }, recordar, "Mantener la sesión 30 días en este equipo")),
+        h("p", { class: "suave" }, "Márcalo solo en tu celular o computador, nunca en uno prestado."),
         boton)));
   }
 
   /* ---------- Panel ---------- */
   function pintar() {
+    pendiente = false;
     const y = scrollY;
     const tab = (id, texto) => h("button", { role: "tab", "aria-selected": String(pestana === id), onclick: () => { pestana = id; pintar(); scrollTo(0, 0); } }, texto);
     app.replaceChildren(
       h("header", { class: "barra" }, h("div", {},
         h("img", { src: D.logoUrl || "../logo.png", alt: D.ajustes.negocioNombre || "Logo" }),
-        h("button", { onclick: async () => { try { await api("salir"); } catch (e) { /* igual se cierra aquí */ } sessionStorage.removeItem(LLAVE); D = null; pedidos = null; borradores.clear(); verEntrada(); } }, "Salir"))),
+        h("button", { onclick: async () => { try { await api("salir"); } catch (e) { /* igual se cierra aquí */ } sesion.borrar(); D = null; pedidos = null; borradores.clear(); verEntrada(); } }, "Salir"))),
       h("main", { class: "pagina" },
         h("div", { class: "pestanas tres", role: "tablist", "aria-label": "Secciones" }, tab("pedidos", "Pedidos"), tab("catalogo", "Catálogo"), tab("ajustes", "Ajustes")),
         { pedidos: verPedidos, catalogo: verCatalogo, ajustes: verAjustes }[pestana]()));
@@ -112,7 +126,7 @@
     return h("div", { class: "interruptor" },
       h("div", {}, h("h2", {}, titulo), h("p", { class: "suave" }, texto)),
       h("button", { role: "switch", "aria-label": titulo, "aria-checked": String(D.ajustes[clave]),
-        onclick: ev => hacer(ev.currentTarget, () => api("guardarAjustes", { valores: { [clave]: !D.ajustes[clave] } }), "Guardado") }));
+        onclick: ev => hacer(ev.currentTarget, () => api("guardarAjustes", { valores: { [clave]: !D.ajustes[clave] }, antes: { [clave]: D.ajustes[clave] } }), "Guardado") }));
   }
 
   function plegable(titulo, detalle, ...cuerpo) {
@@ -213,7 +227,7 @@
     partes.push(oculto.nodo);
 
     const dlg = abrirDialogo((item ? "Editar " : "Agregar ") + TITULOS[ent], partes, async () => {
-      const nuevo = { id: item ? item.id : undefined, oculto: oculto.valor, noDisponible: !!i.noDisponible };
+      const nuevo = { id: item ? item.id : undefined, huella: i.huella, oculto: oculto.valor, noDisponible: !!i.noDisponible };
       for (const k in lee) nuevo[k] = lee[k]();
       if (precios) nuevo.precios = precios.leer(); // valida antes de subir la foto
       if (foto) nuevo.fotoId = await foto.subir();
@@ -236,7 +250,7 @@
       if (tocado && !avisado) { avisado = true; avisar("Tienes cambios sin guardar. Toca cerrar de nuevo para descartarlos.", true); return; }
       dlg.close();
     };
-    const dlg = h("dialog", { "aria-label": titulo, oncancel: ev => { ev.preventDefault(); cerrar(); }, onclose: () => dlg.remove(), oninput: () => { tocado = true; avisado = false; } },
+    const dlg = h("dialog", { "aria-label": titulo, oncancel: ev => { ev.preventDefault(); cerrar(); }, onclose: () => { dlg.remove(); mostrarPendiente(); }, oninput: () => { tocado = true; avisado = false; } },
       h("form", { novalidate: "", onsubmit: ev => {
         ev.preventDefault();
         if (guardar) hacer(boton, async () => { await guardar(); dlg.close(); }, "Guardado");
@@ -333,7 +347,35 @@
     // Sin interrumpir: solo se redibuja si se están mirando los pedidos y no hay una ventana abierta.
     if (D && pestana === "pedidos" && !document.querySelector("dialog[open]")) pintar();
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && D && !ocupado) traerPedidos(); });
+
+  /* ---------- Celular y computador al día ---------- */
+  // Cada equipo pregunta si algo cambió y solo entonces trae los datos.
+  let preguntando = false;
+  async function traerCambios(ya) {
+    if (!D || preguntando || (document.hidden && !ya) || (ocupado && !ya)) return;
+    preguntando = true;
+    try {
+      const v = await api("version");
+      const cat = v.version > (D.version || 0), ped = pedidos && v.versionPedidos > versionPedidos;
+      const antes = pedidos ? pedidos.length : 0;
+      if (cat) await api("estado");
+      if (ped) await api("pedidos");
+      if (cat || ped) { pendiente = true; mostrarPendiente(); }
+      if (ped && pedidos.length > antes) avisar(pedidos[0].tipo === "cotizacion" ? "Cotización nueva desde otro equipo" : "Llegó un pedido nuevo");
+    } catch (e) { /* sin internet o servidor ocupado: se intenta en la próxima vuelta */ }
+    preguntando = false;
+  }
+  /** Muestra lo nuevo sin interrumpir: espera si hay una ventana abierta o se está escribiendo. */
+  function mostrarPendiente() {
+    if (!pendiente || !D || ocupado || document.querySelector("dialog[open]")) return;
+    const f = document.activeElement;
+    if (f && app.contains(f) && f.matches("input,textarea,select")) return;
+    pendiente = false;
+    pintar();
+  }
+  setInterval(() => { mostrarPendiente(); traerCambios(); }, 15000);
+  document.addEventListener("visibilitychange", () => traerCambios());
+  window.addEventListener("online", () => traerCambios());
 
   function verPedidos() {
     if (!pedidos) return h("div", { class: "cargando" }, errorPedidos ? [h("p", {}, errorPedidos), h("br"), h("button", { onclick: () => { errorPedidos = ""; pintar(); traerPedidos(); } }, "Reintentar")] : "Cargando pedidos…");
@@ -373,7 +415,7 @@
     if (!p) return;
     window.DF.precargarLogo(pedirLogo, "../logo.png");
     let dlg;
-    const accion = (boton, nombre, datos, listo) => hacer(boton, async () => { await api(nombre, { id: p.id, ...datos }); dlg.close(); }, listo).then(() => { if (!dlg.open) verPedido(id); });
+    const accion = (boton, nombre, datos, listo) => hacer(boton, async () => { await api(nombre, { id: p.id, desde: p.estado, ...datos }); dlg.close(); }, listo).then(() => { if (!dlg.open) verPedido(id); });
     // Las acciones delicadas piden un segundo toque.
     const conAviso = (texto, aviso, clase, fn) => h("button", { type: "button", class: clase, onclick: ev => {
       const b = ev.currentTarget;
@@ -460,7 +502,7 @@
       });
       const m = leerPrecio(envioMonto.value);
       if (m !== null || envioTexto.value.trim()) { if (m === null) throw new Error("Pon el valor del despacho, o borra su texto."); lineas.push({ grupo: "entrega", texto: envioTexto.value.trim() || "Despacho", monto: m }); }
-      const r = await api("guardarCotizacion", { cotizacion: { id: p && p.id, nombre: nombre.value, telefono: telefono.value, fecha: fecha.value, abonoPct: pct.value, mensaje: mensaje.value, lineas } });
+      const r = await api("guardarCotizacion", { cotizacion: { id: p && p.id, antes: p && p.lineas, nombre: nombre.value, telefono: telefono.value, fecha: fecha.value, abonoPct: pct.value, mensaje: mensaje.value, lineas } });
       filtro = "cotizacion";
       setTimeout(() => verPedido(r.id), 50);
     });
@@ -500,7 +542,14 @@
         const valores = {};
         for (const k in lee) valores[k] = lee[k]();
         if (foto) valores[claveFoto] = await foto.subir();
-        await api("guardarAjustes", { valores });
+        const antes = {};
+        for (const k in valores) antes[k] = a[k];
+        try { await api("guardarAjustes", { valores, antes }); }
+        catch (e) {
+          if (e.codigo !== "CHOQUE") throw e;
+          borradores.delete(titulo); pendiente = true; // se muestra lo que guardó el otro equipo
+          throw new Error("Esto cambió en otro equipo. Te mostramos lo último: revisa y guarda de nuevo.");
+        }
         borradores.delete(titulo);
       }, "Guardado");
     } }, foto && foto.nodo, partes, boton));
@@ -524,10 +573,10 @@
   /* ---------- Inicio ---------- */
   async function iniciar() {
     if (!window.DELICIAS_API) { app.replaceChildren(h("p", { class: "cargando" }, "Falta conectar el servidor: pega la dirección de Apps Script en config.js.")); return; }
-    if (!sessionStorage.getItem(LLAVE)) { verEntrada(); return; }
+    if (!sesion.leer()) { verEntrada(); return; }
     try { await api("estado"); pintar(); traerPedidos(); }
     catch (e) {
-      if (!sessionStorage.getItem(LLAVE)) return; // ya se mostró la entrada
+      if (!sesion.leer()) return; // ya se mostró la entrada
       app.replaceChildren(h("div", { class: "cargando" }, h("p", {}, e.message), h("br"), h("button", { onclick: iniciar }, "Reintentar")));
     }
   }

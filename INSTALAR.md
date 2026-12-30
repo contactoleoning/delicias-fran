@@ -36,3 +36,10 @@ Antes de compartir el link, completa en Ajustes el WhatsApp, los datos bancarios
 `python3 dev/servidor.py` abre una copia con datos inventados: cliente en http://localhost:8765/ y administrador en http://localhost:8765/admin/. El usuario de prueba está en `dev/usuario-de-prueba.json` y no sirve en la app real. Los datos se borran al cerrar.
 
 El cálculo del total está repetido a propósito en `docs/calculo.js` (cliente) y `apps-script/Code.gs` (servidor). Si cambias uno, copia el bloque en el otro; `dev/pruebas.js` avisa si son distintos.
+
+## Usar el administrador en el celular
+1. Abre el link del administrador en el celular e ingresa. Marca "Mantener la sesión 30 días en este equipo" solo si el celular es tuyo.
+2. iPhone (Safari): **Compartir > Agregar a inicio**. Android (Chrome): menú de tres puntos **> Agregar a pantalla principal**.
+
+Celular y computador usan los mismos datos. Con el administrador abierto, los cambios del otro equipo aparecen solos en unos 15 a 25 segundos. Si dos equipos editan lo mismo a la vez, el segundo recibe un aviso y no borra lo del primero.
+Si pierdes el celular, cambia la clave desde el menú de la hoja: eso cierra la sesión en todos los equipos.

@@ -38,7 +38,7 @@ es('34 comunas sin repetir', [comunas.length, new Set(comunas).size, D.zonas.len
 // Moldes y precios
 var m1 = guardar('moldes', { nombre: '=1+1', personas: '10-12' }).id, m2 = guardar('moldes', { nombre: '007', personas: '20' }).id;
 es('texto intacto', [de('moldes', m1).nombre, de('moldes', m1).personas, de('moldes', m2).nombre], ['=1+1', '10-12', '007']);
-var biz = D.tipos[0];
+var biz = Object.assign({}, D.tipos[0], { huella: undefined });
 es('motivo', biz.motivoOculto, 'Sin precio');
 guardar('tipos', Object.assign({}, biz, { precios: { [m1]: 1000 } }));
 es('visible', de('tipos', biz.id).motivoOculto, '');
@@ -221,4 +221,28 @@ es('día lleno', [publico().fechasLlenas, pedir(uno).cambio], [[F], true]);
 adm('cambiarEstado', { id: o2.id, estado: 'anulado' }); es('anular libera el cupo', publico().fechasLlenas, []);
 api('guardarAjustes', { valores: { maxPedidosDia: '' } });
 var fijo = { nombre: 'R', telefono: '955555555' }, rs = []; for (i = 0; i < 6; i++) rs.push(pedir(uno, { datos: fijo }).ok); es('límite por teléfono', rs, [true, true, true, true, true, false]);
+
+// ---------- Dos equipos a la vez ----------
+var pc = api('entrar', { usuario: 'fran', clave: clave + '1' }).token, cel = api('entrar', { usuario: 'fran', clave: clave + '1', recordar: true }).token;
+var como = (t, accion, d) => { token = t; return api(accion, d); };
+es('sin sesión version', cliente('version').codigo, 'SESION');
+var v0 = como(cel, 'version'); como(cel, 'estado'); var visto = JSON.parse(JSON.stringify(de('tipos', T)));
+es('nada cambió', como(cel, 'version').version, v0.version);
+var pcItem = Object.assign({}, visto, { nombre: 'Desde el PC', precios: { [A]: 11000 } });
+es('el PC guarda', como(pc, 'guardar', { entidad: 'tipos', item: pcItem }).ok, true);
+es('el celular nota el cambio', como(cel, 'version').version > v0.version, true);
+es('el celular no pisa al PC', como(cel, 'guardar', { entidad: 'tipos', item: Object.assign({}, visto, { nombre: 'Desde el celular', precios: { [A]: 1 } }) }).codigo, 'CHOQUE');
+como(cel, 'estado'); es('queda lo del PC', [de('tipos', T).nombre, de('tipos', T).precios[A].valor], ['Desde el PC', 11000]);
+es('con lo último sí guarda', como(cel, 'guardar', { entidad: 'tipos', item: Object.assign({}, de('tipos', T), { nombre: 'T', precios: { [A]: 11500 } }) }).ok, true);
+es('otro dato no choca', como(pc, 'guardar', { entidad: 'moldes', item: Object.assign({}, de('moldes', B), { personas: '22' }) }).ok, true);
+var aj = Object.assign({}, D.ajustes); como(pc, 'guardarAjustes', { valores: { banco: 'PC' }, antes: { banco: aj.banco } });
+es('ajustes no se pisan', como(cel, 'guardarAjustes', { valores: { banco: 'Cel' }, antes: { banco: aj.banco } }).codigo, 'CHOQUE');
+es('ajuste distinto no choca', como(cel, 'guardarAjustes', { valores: { titular: 'Cel' }, antes: { titular: aj.titular } }).ok, true);
+var vp = como(cel, 'version').versionPedidos; token = null; var o9 = pedir(uno, { datos: { nombre: 'N', telefono: '944444444' } });
+if (o9.cambio) o9 = pedir(uno, { totalVisto: o9.calculo.total, datos: { nombre: 'N', telefono: '944444444' } });
+es('pedido nuevo sube la versión', como(cel, 'version').versionPedidos > vp, true);
+es('pedido avanza', como(pc, 'cambiarEstado', { id: o9.id, estado: 'abonado', desde: 'recibido' }).ok, true);
+es('estado viejo choca', como(cel, 'cambiarEstado', { id: o9.id, estado: 'anulado', desde: 'recibido' }).codigo, 'CHOQUE');
+var dur = Object.values(JSON.parse(ESTADO.props.SESIONES)).map(x => Math.round((x - Date.now()) / 3600000)); es('sesión recordada 30 días', [dur.includes(720), dur.includes(12)], [true, true]);
+es('salir cierra solo ese equipo', [como(pc, 'salir').ok, como(pc, 'estado').codigo, como(cel, 'estado').ok], [true, 'SESION', true]);
 print(ok + ' pruebas bien, ' + mal + ' con falla');
