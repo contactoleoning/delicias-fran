@@ -116,7 +116,7 @@
       interruptor("Diseño especial", a.disenoEspecialActivo ? "Encendido: el cliente podrá enviar una foto. Queda por confirmar y sin pago hasta cotizarlo." : "Apagado: el cliente solo elige de la galería.", "disenoEspecialActivo"),
       seccion("Tamaños (moldes)", "moldes", "Agregar tamaño", [{ items: D.moldes, nuevo: {} }]),
       seccion("Tortas y su precio", "tipos", "Agregar torta", [{ items: D.tipos, nuevo: {} }], "Precio de la torta completa, por tamaño."),
-      seccion("Sabores", "opciones", "Agregar sabor", soloGrupo("sabor"), "Incluidos en el precio de la torta. No llevan valor."),
+      seccion("Sabores", "opciones", "Agregar sabor", soloGrupo("sabor"), "Incluidos en el precio de la torta. En Editar eliges en qué tortas se ofrece cada uno."),
       seccion("Rellenos (opcional)", "opciones", "Agregar relleno", soloGrupo("relleno"), "Incluidos en el precio. Si no agregas ninguno, el cliente no ve este paso."),
       seccion("Extras que se cobran", "opciones", "Agregar extra", soloGrupo("extra"), "Lo adicional que suma al precio, por ejemplo doble manjar."),
       seccion("Diseños", "disenos", "Agregar diseño", porCampo("disenos", "nivel", NIVELES)),
@@ -151,6 +151,10 @@
   }
 
   const incluido = i => i.grupo === "sabor" || i.grupo === "relleno";
+  const paraTortas = i => {
+    const n = D.tipos.filter(t => i.tipos && i.tipos.includes(t.id)).map(t => t.nombre);
+    return !i.tipos || !i.tipos.length ? "En todas las tortas" : n.length ? "Solo en: " + n.join(", ") : "Sin torta asignada";
+  };
   function resumenPrecios(i) {
     if (incluido(i)) return null;
     const p = Object.entries(i.precios || {});
@@ -175,6 +179,7 @@
       h("div", { class: "datos" },
         conFoto && (i.fotoUrl ? h("img", { src: i.fotoUrl, alt: "", loading: "lazy" }) : h("span", { class: "sin-foto" }, "Sin foto")),
         h("div", {}, h("h3", {}, i.nombre + (i.personas ? " (" + i.personas + " personas)" : "")),
+          ent === "opciones" && incluido(i) && h("p", { class: "suave" }, paraTortas(i)),
           ent === "zonas" && h("p", { class: "suave" }, i.comunas.join(", ") || "Sin comunas"),
           resumenPrecios(i), estado, i.temporada && h("span", { class: "chip" }, "Temporada"))),
       h("div", { class: "acciones" },
@@ -204,6 +209,15 @@
     if (ent === "moldes") { const p = h("input", { value: i.personas || "", maxlength: 120 }); partes.push(campo("Personas que rinde", p, "Un número o un rango.")); lee.personas = () => p.value; }
     if (ent === "productos") lista("categoriaId", "Categoría", Object.fromEntries(D.categorias.map(c => [c.id, c.nombre])));
     if (ent === "opciones") lee.grupo = () => i.grupo;
+    if (ent === "opciones" && incluido(i)) {
+      const casillas = D.tipos.map(t => [t.id, casilla(t.nombre, !(i.tipos || []).length || i.tipos.includes(t.id))]);
+      partes.push(h("fieldset", {}, h("legend", {}, "¿En qué tortas se ofrece?"), h("div", { class: "comunas" }, casillas.map(c => c[1].nodo))));
+      lee.tipos = () => {
+        const si = casillas.filter(c => c[1].valor).map(c => c[0]);
+        if (casillas.length && !si.length) throw new Error("Marca al menos una torta.");
+        return si.length === casillas.length ? [] : si; // todas marcadas: vale también para las tortas que agregues después
+      };
+    }
     if (ent === "caja") lista("tipo", "Tipo", { galleta: "Galleta", alfajor: "Alfajor", cuchufli: "Cuchuflí" });
     if (ent === "disenos") lista("nivel", "Nivel", NIVELES);
     if (["productos", "tipos", "caja"].includes(ent)) { const t = h("textarea", { value: i.descripcion || "", maxlength: 3000 }); partes.push(campo("Descripción (opcional)", t)); lee.descripcion = () => t.value; }

@@ -43,7 +43,7 @@
     const nombre = i => fuera.push(i ? i.nombre : "un producto");
     if (t.moldeId && !vale(porId(C.moldes, t.moldeId))) { nombre(porId(C.moldes, t.moldeId)); t.moldeId = ""; }
     if (t.tipoId) { const i = porId(C.tipos, t.tipoId); if (!vale(i) || (t.moldeId && !tiene(i, t.moldeId))) { nombre(i); t.tipoId = ""; } }
-    t.opciones = t.opciones.filter(id => { const i = porId(C.opciones, id); if (vale(i) && (!t.moldeId || tiene(i, t.moldeId))) return true; nombre(i); return false; });
+    t.opciones = t.opciones.filter(id => { const i = porId(C.opciones, id); if (vale(i) && (!t.moldeId || tiene(i, t.moldeId)) && (!t.tipoId || window.ofreceEn(i, t.tipoId))) return true; nombre(i); return false; });
     if (t.disenoId === "especial") { if (!C.ajustes.disenoEspecialActivo) { fuera.push("el diseño especial"); t.disenoId = ""; } }
     else if (t.disenoId) { const i = porId(C.disenos, t.disenoId); if (!vale(i) || (t.moldeId && precioDiseno(i) === null)) { nombre(i); t.disenoId = ""; } }
     for (const id in P.productos) if (!vale(porId(C.productos, id))) { nombre(porId(C.productos, id)); delete P.productos[id]; }
@@ -158,7 +158,7 @@
     const desde = m => { const v = C.tipos.filter(x => tiene(x, m.id) && !x.noDisponible).map(x => x.precios[m.id]); return v.length ? "desde " + pesos(Math.min(...v)) : null; };
 
     const grupo = (clave, titulo, max, uno, varios) => {
-      const items = C.opciones.filter(o => o.grupo === clave && tiene(o, t.moldeId));
+      const items = C.opciones.filter(o => o.grupo === clave && tiene(o, t.moldeId) && window.ofreceEn(o, t.tipoId));
       if (!items.length) return null;
       const elegidas = t.opciones.filter(id => items.some(i => i.id === id));
       const incluido = clave !== "extra";
@@ -181,9 +181,14 @@
       !molde && h("p", { class: "suave" }, "Elige el tamaño para ver los tipos, sabores y diseños con su precio."),
       molde && [
         h("fieldset", { id: "paso-tipo" }, h("legend", {}, "Tipo de torta"),
-          h("div", { class: "opciones" }, C.tipos.filter(x => tiene(x, molde.id)).map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => cambiar(() => { t.tipoId = x.id; })))), falta("tipo")),
-        grupo("sabor", "Sabor", a.maxSabores || 1, "un sabor"),
-        grupo("relleno", "Relleno", a.maxRellenos || 1, "un relleno"),
+          h("div", { class: "opciones" }, C.tipos.filter(x => tiene(x, molde.id)).map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => cambiar(() => {
+            t.tipoId = x.id;
+            const fuera = limpiar();
+            if (fuera.length) avisar("En " + x.nombre + " no se ofrece: " + fuera.join(", ") + ". Elige otro.", true);
+          })))), falta("tipo")),
+        !t.tipoId && h("p", { class: "suave" }, "Elige el tipo de torta para ver sus sabores."),
+        t.tipoId && grupo("sabor", "Sabor", a.maxSabores || 1, "un sabor"),
+        t.tipoId && grupo("relleno", "Relleno", a.maxRellenos || 1, "un relleno"),
         grupo("extra", "Extras", 0, "", "los que quieras"),
         verDisenos(falta)
       ]

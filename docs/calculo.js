@@ -33,6 +33,7 @@ function calcularPedido(cat, pedido, hoy) {
         var o = buscar(cat.opciones, id);
         if (!sirve(o, 'opciones')) return;
         if (precio(o, molde.id) === null) { error(o.grupo, o.nombre + ' no se ofrece en ese tamaño.'); return; }
+        if (tipo && !ofreceEn(o, tipo.id)) { error(o.grupo, o.nombre + ' no se ofrece en ' + tipo.nombre + '.'); return; }
         cuenta[o.grupo]++;
         linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
       });
@@ -40,7 +41,7 @@ function calcularPedido(cat, pedido, hoy) {
       [['sabor', cat.ajustes.maxSabores || 1, 'sabores'], ['relleno', cat.ajustes.maxRellenos || 1, 'rellenos']].forEach(function (m) {
         if (cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
       });
-      if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null; })) {
+      if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null && (!tipo || ofreceEn(o, tipo.id)); })) {
         error('sabor', 'Elige el sabor de la torta.');
       }
       if (t.disenoId === 'especial') {
@@ -101,6 +102,10 @@ function calcularPedido(cat, pedido, hoy) {
   var pct = cat.ajustes.abonoPct, abono = confirmar.length || !pct ? null : Math.round(total * pct / 100);
   return { lineas: lineas, total: total, confirmar: confirmar, errores: errores,
     abono: abono, saldo: abono === null ? null : total - abono };
+}
+/** Un sabor sin tortas marcadas se ofrece en todas. */
+function ofreceEn(opcion, tipoId) {
+  return !opcion.tipos || !opcion.tipos.length || opcion.tipos.indexOf(tipoId) >= 0;
 }
 function fechaMinima(cat, hoy) {
   return new Date(new Date(hoy + 'T12:00:00Z').getTime() + (cat.ajustes.diasMinimos || 0) * 86400000).toISOString().slice(0, 10);

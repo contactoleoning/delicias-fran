@@ -24,7 +24,7 @@ var ENTIDADES = {
   moldes: { hoja: 'Moldes', campos: { personas: 'corto' }, variantes: null },
   opciones: {
     hoja: 'SaboresRellenosExtras',
-    campos: { grupo: ['sabor', 'relleno', 'extra'] },
+    campos: { grupo: ['sabor', 'relleno', 'extra'], tipos: 'tipos' }, // tipos: tortas en que se ofrece; vacío = todas
     variantes: 'moldes', cero: true
   },
   caja: {
@@ -392,9 +392,9 @@ function leerItems_(entidad) {
       oculto: esSi_(f.oculto), noDisponible: esSi_(f.noDisponible)
     };
     Object.keys(campos).forEach(function (c) {
-      var v = f[c];
+      var v = f[c] === undefined ? '' : f[c]; // columna agregada en una versión más nueva
       if (campos[c] === 'si') i[c] = esSi_(v);
-      else if (campos[c] === 'lista') i[c] = String(v).split(',').map(recortar_).filter(String);
+      else if (campos[c] === 'lista' || campos[c] === 'tipos') i[c] = String(v).split(',').map(recortar_).filter(String);
       else i[c] = String(v);
     });
     return i;
@@ -448,6 +448,9 @@ function motivoOculto_(entidad, item, t) {
   if (entidad === 'tipos' || entidad === 'opciones' || (entidad === 'disenos' && item.modoPrecio === 'molde')) {
     if (!moldes.length) return 'Falta crear un tamaño';
     if (!porMolde(item)) return 'Sin precio';
+    if (incluido_(item) && !t.tipos.some(function (x) { return ofreceEn(item, x.id) && !motivoOculto_('tipos', x, t); })) {
+      return 'Falta el precio de su torta';
+    }
   } else if (!Object.keys(item.precios).length) {
     return entidad === 'zonas' ? 'Sin valor: sale "a convenir"' : 'Sin precio';
   }
@@ -655,6 +658,7 @@ function calcularPedido(cat, pedido, hoy) {
         var o = buscar(cat.opciones, id);
         if (!sirve(o, 'opciones')) return;
         if (precio(o, molde.id) === null) { error(o.grupo, o.nombre + ' no se ofrece en ese tamaño.'); return; }
+        if (tipo && !ofreceEn(o, tipo.id)) { error(o.grupo, o.nombre + ' no se ofrece en ' + tipo.nombre + '.'); return; }
         cuenta[o.grupo]++;
         linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
       });
@@ -662,7 +666,7 @@ function calcularPedido(cat, pedido, hoy) {
       [['sabor', cat.ajustes.maxSabores || 1, 'sabores'], ['relleno', cat.ajustes.maxRellenos || 1, 'rellenos']].forEach(function (m) {
         if (cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
       });
-      if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null; })) {
+      if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null && (!tipo || ofreceEn(o, tipo.id)); })) {
         error('sabor', 'Elige el sabor de la torta.');
       }
       if (t.disenoId === 'especial') {
@@ -723,6 +727,10 @@ function calcularPedido(cat, pedido, hoy) {
   var pct = cat.ajustes.abonoPct, abono = confirmar.length || !pct ? null : Math.round(total * pct / 100);
   return { lineas: lineas, total: total, confirmar: confirmar, errores: errores,
     abono: abono, saldo: abono === null ? null : total - abono };
+}
+/** Un sabor sin tortas marcadas se ofrece en todas. */
+function ofreceEn(opcion, tipoId) {
+  return !opcion.tipos || !opcion.tipos.length || opcion.tipos.indexOf(tipoId) >= 0;
 }
 function fechaMinima(cat, hoy) {
   return new Date(new Date(hoy + 'T12:00:00Z').getTime() + (cat.ajustes.diasMinimos || 0) * 86400000).toISOString().slice(0, 10);
@@ -1003,6 +1011,11 @@ function validar_(tipo, valor, nombre, def) {
     return valor;
   }
   if (tipo === 'si') return valor === true;
+  if (tipo === 'tipos') {
+    if (!Array.isArray(valor)) return [];
+    var existen = leerItems_('tipos').map(function (x) { return x.id; });
+    return existen.filter(function (id) { return valor.indexOf(id) >= 0; });
+  }
   if (tipo === 'lista') {
     if (!Array.isArray(valor)) return [];
     var vistos = {};
@@ -1156,7 +1169,8 @@ function escribirTabla_(nombre, columnas, filas) {
   if (!valores.length) { TABLAS[nombre] = copia; return; }
   var faltan = valores.length + 1 - h.getMaxRows();
   if (faltan > 0) h.insertRowsAfter(h.getMaxRows(), faltan);
-  h.getRange(2, 1, valores.length, columnas.length).setValues(valores);
+  // Con los títulos incluidos, para que una columna nueva quede con su nombre.
+  h.getRange(1, 1, valores.length + 1, columnas.length).setValues([columnas].concat(valores));
   TABLAS[nombre] = copia;
 }
 

@@ -248,4 +248,22 @@ es('pedido avanza', como(pc, 'cambiarEstado', { id: o9.id, estado: 'abonado', de
 es('estado viejo choca', como(cel, 'cambiarEstado', { id: o9.id, estado: 'anulado', desde: 'recibido' }).codigo, 'CHOQUE');
 var dur = Object.values(JSON.parse(ESTADO.props.SESIONES)).map(x => Math.round((x - Date.now()) / 3600000)); es('sesión recordada 30 días', [dur.includes(720), dur.includes(12)], [true, true]);
 es('salir cierra solo ese equipo', [como(pc, 'salir').ok, como(pc, 'estado').codigo, como(cel, 'estado').ok], [true, 'SESION', true]);
+
+// ---------- Sabores por torta ----------
+token = api('entrar', { usuario: 'fran', clave: clave + '1' }).token;
+['T', 'T2'].forEach((n, k) => guardar('tipos', Object.assign({}, D.tipos.find(x => x.nombre === n), { precios: { [A]: 10000 + k } })));
+var SB = guardar('opciones', { nombre: 'Solo T', grupo: 'sabor', tipos: [T, 'inventada'] }).id;
+es('guarda solo tortas que existen', de('opciones', SB).tipos, [T]);
+es('sabores anteriores valen en todas', de('opciones', S1).tipos, []);
+var con = (tipoId, s) => campos(coti({ torta: { moldeId: A, tipoId, opciones: [s] }, fecha: F }));
+es('sabor en su torta', con(T, SB), []);
+es('sabor en otra torta', con(T2, SB), ['sabor', 'sabor']);
+es('sabor de todas', [con(T, S1), con(T2, S1)], [[], []]);
+es('cliente recibe las tortas del sabor', publico().opciones.find(o => o.id === SB).tipos, [T]);
+var hs = ESTADO.hojas.SaboresRellenosExtras; es('columna nueva con título', hs[0].includes('tipos'), true);
+// Hoja creada por la versión anterior, sin la columna
+var cT = hs[0].indexOf('tipos'); ESTADO.hojas.SaboresRellenosExtras = hs.map(f => f.filter((x, k) => k !== cT)); onEdit();
+api('estado'); es('hoja antigua se lee completa', [D.opciones.length, D.opciones.every(o => o.tipos.length === 0)], [hs.filter((f, k) => k && f[0]).length, true]);
+guardar('opciones', Object.assign({}, de('opciones', SB), { tipos: [T2] })); es('hoja antigua se actualiza sin perder nada', [de('opciones', SB).tipos, D.opciones.map(o => o.nombre).includes('S2'), ESTADO.hojas.SaboresRellenosExtras[0].includes('tipos')], [[T2], true, true]);
+api('eliminar', { entidad: 'tipos', id: T2 }); es('si se elimina su torta, no pasa a todas', [de('opciones', SB).tipos, de('opciones', SB).motivoOculto !== '', con(T, SB)], [[T2], true, ['opciones', 'sabor']]);
 print(ok + ' pruebas bien, ' + mal + ' con falla');
