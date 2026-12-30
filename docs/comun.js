@@ -1,0 +1,46 @@
+"use strict";
+// Lo que comparten la página del cliente y el administrador.
+window.DF = (() => {
+  // Todo texto entra como nodo de texto: nada escrito por un usuario se interpreta como HTML.
+  function h(tag, props, ...hijos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (k === "class") e.className = v;
+      else if (["value", "checked", "disabled", "hidden", "open", "required"].includes(k)) e[k] = v;
+      else e.setAttribute(k, v);
+    }
+    e.append(...hijos.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false));
+    return e;
+  }
+  const pesos = n => "$" + String(n).replace(/\B(?=(\d{3})+$)/g, ".");
+  let reloj;
+  function avisar(texto, mal) {
+    const aviso = document.getElementById("aviso");
+    aviso.textContent = texto;
+    aviso.className = "aviso" + (mal ? " mal" : "");
+    // Como popover queda por encima de un diálogo abierto.
+    if (aviso.showPopover) { if (aviso.matches(":popover-open")) aviso.hidePopover(); aviso.showPopover(); }
+    clearTimeout(reloj);
+    reloj = setTimeout(() => { aviso.textContent = ""; if (aviso.hidePopover && aviso.matches(":popover-open")) aviso.hidePopover(); }, mal ? 6000 : 2500);
+  }
+  // Con onload y no decode(): decode() se detiene si la página queda en segundo plano.
+  const cargarImagen = url => new Promise((si, no) => { const i = new Image(); i.onload = () => si(i); i.onerror = () => no(new Error("imagen")); i.src = url; });
+
+  /** Reduce la foto a 1400 px para que suba y cargue rápido. Los PNG (logos) conservan transparencia. */
+  async function achicar(f) {
+    const u = URL.createObjectURL(f);
+    try {
+      const img = await cargarImagen(u);
+      const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = h("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const hacerBlob = (tipo, q) => new Promise((si, no) => c.toBlob(b => b ? si(b) : no(new Error("imagen")), tipo, q));
+      if (f.type === "image/png") { const b = await hacerBlob("image/png"); if (b.size < 1500000) return b; }
+      return await hacerBlob("image/jpeg", 0.85);
+    } finally { URL.revokeObjectURL(u); }
+  }
+  const enBase64 = archivo => new Promise((si, no) => { const l = new FileReader(); l.onload = () => si(l.result.split(",")[1]); l.onerror = no; l.readAsDataURL(archivo); });
+  return { h, pesos, avisar, achicar, enBase64, cargarImagen };
+})();

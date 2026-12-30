@@ -1,0 +1,436 @@
+"use strict";
+(() => {
+  const { h, pesos, avisar, achicar, enBase64, textoBanco, dia } = window.DF;
+  const app = document.getElementById("app");
+  const LLAVE = "deliciasFranPedido";
+  const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
+  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
+  const MEDIDAS = { unidad: "Unidad", docena: "Docena", ciento: "Ciento" };
+  const OTRA = "__otra";
+
+  let C = null, leido = 0, vista = "catalogo", nivel = "", mostrarErrores = false, fotoEspecial = null;
+  let intento = "", enviado = null, llave = null; // pedido ya enviado y su {id, clave}
+  const nuevo = () => ({ torta: { moldeId: "", tipoId: "", opciones: [], disenoId: "" }, productos: {}, caja: {}, entrega: { modo: "retiro", comuna: "", otra: "" }, fecha: "" });
+  let P = nuevo();
+  // Nombre, teléfono, dirección y mensaje no se guardan en el navegador: solo se envían con el pedido.
+  const datos = { nombre: "", telefono: "", direccion: "", mensaje: "" };
+
+  /* ---------- Datos ---------- */
+  async function pedir(opciones) {
+    const r = await (await fetch(window.DELICIAS_API, opciones)).json();
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  }
+  const enviar = (accion, d) => pedir({ method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ accion, ...d }) });
+  const pedirLogo = () => enviar("logo");
+  /** Cambia el catálogo y avisa si se cayó algo que el cliente ya había elegido. */
+  function usarCatalogo(c) {
+    const cambio = JSON.stringify(c) !== JSON.stringify(C), antes = C && calculo().total;
+    C = c; leido = Date.now();
+    document.title = (c.ajustes.negocioNombre || "Pedidos") + " | Pedidos";
+    const quitados = limpiar();
+    if (cambio && quitados.length) avisar("Ya no se ofrece: " + quitados.join(", ") + ". Lo quitamos de tu pedido.", true);
+    else if (cambio && antes !== null && antes !== calculo().total) avisar("La tienda actualizó sus precios. Revisa el total.", true);
+    return cambio;
+  }
+  const porId = (lista, id) => lista.find(x => x.id === id);
+  const tiene = (item, v) => !!item && Object.prototype.hasOwnProperty.call(item.precios, v);
+  const precioDiseno = d => { const v = d.modoPrecio === "molde" ? P.torta.moldeId : "unico"; return tiene(d, v) ? d.precios[v] : null; };
+
+  /** Quita del pedido lo que no existe, está pausado o no se ofrece en el molde elegido. Devuelve los nombres. */
+  function limpiar() {
+    const t = P.torta, fuera = [], vale = i => i && !i.noDisponible;
+    const nombre = i => fuera.push(i ? i.nombre : "un producto");
+    if (t.moldeId && !vale(porId(C.moldes, t.moldeId))) { nombre(porId(C.moldes, t.moldeId)); t.moldeId = ""; }
+    if (t.tipoId) { const i = porId(C.tipos, t.tipoId); if (!vale(i) || (t.moldeId && !tiene(i, t.moldeId))) { nombre(i); t.tipoId = ""; } }
+    t.opciones = t.opciones.filter(id => { const i = porId(C.opciones, id); if (vale(i) && (!t.moldeId || tiene(i, t.moldeId))) return true; nombre(i); return false; });
+    if (t.disenoId === "especial") { if (!C.ajustes.disenoEspecialActivo) { fuera.push("el diseño especial"); t.disenoId = ""; } }
+    else if (t.disenoId) { const i = porId(C.disenos, t.disenoId); if (!vale(i) || (t.moldeId && precioDiseno(i) === null)) { nombre(i); t.disenoId = ""; } }
+    for (const id in P.productos) if (!vale(porId(C.productos, id))) { nombre(porId(C.productos, id)); delete P.productos[id]; }
+    for (const k in P.caja) { const [id, v] = k.split("|"), i = porId(C.caja, id); if (!vale(i) || !tiene(i, v)) { nombre(i); delete P.caja[k]; } }
+    const e = P.entrega;
+    if (e.comuna && e.comuna !== OTRA && !comunas().some(c => c.nombre === e.comuna)) e.comuna = "";
+    return fuera;
+  }
+
+  const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const comunas = () => [...C.zonas.flatMap(z => z.comunas.map(c => ({ nombre: c, valor: z.precios.valor }))), ...C.comunasConvenir.map(c => ({ nombre: c, valor: null }))]
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  /** El pedido tal como lo recibe el servidor: solo elecciones, nunca precios. */
+  function pedido() {
+    const e = P.entrega;
+    return {
+      torta: P.torta,
+      caja: Object.entries(P.caja).map(([k, n]) => ({ id: k.split("|")[0], variante: k.split("|")[1], cantidad: n })),
+      productos: Object.entries(P.productos).map(([id, n]) => ({ id, cantidad: n })),
+      entrega: { modo: e.modo, comuna: e.comuna === OTRA ? e.otra : e.comuna },
+      fecha: P.fecha
+    };
+  }
+  const calculo = () => window.calcularPedido(C, pedido(), hoy());
+  const hayAlgo = () => { const t = P.torta; return !!(t.moldeId || t.tipoId || t.opciones.length || t.disenoId || Object.keys(P.productos).length || Object.keys(P.caja).length); };
+
+  /* ---------- Dibujo ---------- */
+  function cambiar(fn) {
+    fn();
+    intento = ""; // pedido distinto: ya no es un reintento
+    try { sessionStorage.setItem(LLAVE, JSON.stringify(P)); } catch (e) { /* sin almacenamiento: sigue igual */ }
+    pintar();
+  }
+  function ir(v) { vista = v; mostrarErrores = false; pintar(); scrollTo(0, 0); }
+
+  function cabecera() {
+    const a = C.ajustes;
+    return h("header", { class: "barra" }, h("div", {},
+      h("img", { src: a.logoUrl || "logo.png", alt: [a.negocioNombre, a.negocioBajada].filter(Boolean).join(", ") }),
+      a.instagram && h("a", { class: "insta", href: "https://instagram.com/" + encodeURIComponent(a.instagram), target: "_blank", rel: "noopener noreferrer" }, "Instagram")));
+  }
+
+  function pintar() {
+    if (llave) { pintarEnviado(); return; }
+    const y = scrollY, foco = document.activeElement && document.activeElement.id;
+    const k = calculo();
+    const conTorta = C.moldes.length > 0, conCaja = C.caja.length > 0, conProductos = C.productos.length > 0;
+    const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Armar torta"], conCaja && ["caja", "Armar caja"]].filter(Boolean);
+    if (vista !== "pedido" && pestanas.length && !pestanas.some(p => p[0] === vista)) vista = pestanas[0][0];
+
+    let cuerpo;
+    if (vista === "pedido") cuerpo = verPedido(k);
+    else if (!pestanas.length) cuerpo = h("div", { class: "vacio" }, h("h1", {}, "Estamos preparando el catálogo"), h("p", {}, "Vuelve pronto para ver nuestros productos y precios."));
+    else cuerpo = { catalogo: verCatalogo, torta: verTorta, caja: verCaja }[vista](k);
+
+    app.replaceChildren(...[
+      cabecera(),
+      h("main", { class: "pagina" },
+        vista === "pedido" ? h("button", { id: "volver", onclick: () => ir(pestanas.length ? pestanas[0][0] : "catalogo") }, "← Seguir eligiendo")
+          : pestanas.length > 1 && h("nav", { class: "pestanas" + (pestanas.length === 3 ? " tres" : ""), role: "tablist", "aria-label": "Secciones" },
+            pestanas.map(([id, t]) => h("button", { id: "tab-" + id, role: "tab", "aria-selected": String(vista === id), onclick: () => ir(id) }, t))),
+        cuerpo),
+      vista !== "pedido" && hayAlgo() && h("div", { class: "flotante" }, h("div", {},
+        h("div", {}, h("span", { class: "suave" }, "Total hasta ahora"), h("strong", { "aria-live": "polite" }, pesos(k.total))),
+        h("button", { id: "ver-pedido", class: "principal", onclick: () => ir("pedido") }, "Ver pedido")))
+    ].filter(Boolean));
+    scrollTo(0, y);
+    if (foco) { const e = document.getElementById(foco); if (e) e.focus({ preventScroll: true }); }
+  }
+
+  const imagen = (i, texto) => h("div", { class: "marco" }, i.fotoUrl ? h("img", { src: i.fotoUrl, alt: texto || i.nombre, loading: "lazy" }) : "Sin foto");
+
+  function contador(id, nombre, n, poner, texto) {
+    if (!n) return h("button", { id: id + "-mas", "aria-label": "Agregar " + nombre, onclick: () => cambiar(() => poner(1)) }, texto || "Agregar");
+    return h("div", { class: "contador" },
+      h("button", { id: id + "-menos", "aria-label": "Quitar uno: " + nombre, onclick: () => cambiar(() => poner(n - 1)) }, "−"),
+      h("span", { "aria-live": "polite" }, String(n)),
+      h("button", { id: id + "-mas", "aria-label": "Agregar otro: " + nombre, disabled: n >= 99, onclick: () => cambiar(() => poner(n + 1)) }, "+"));
+  }
+  const ponerEn = (donde, k) => n => { if (n > 0) donde[k] = n; else delete donde[k]; };
+
+  /* ---------- Catálogo ---------- */
+  function verCatalogo() {
+    const tarjeta = p => h("article", { class: "producto" + (p.noDisponible ? " pausado" : "") },
+      imagen(p), h("h3", {}, p.nombre), p.descripcion && h("p", { class: "suave" }, p.descripcion),
+      h("p", { class: "precio-grande num" }, pesos(p.precios.unico)),
+      p.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible")) : contador("p-" + p.id, p.nombre, P.productos[p.id], ponerEn(P.productos, p.id)));
+    const temporada = C.productos.filter(p => p.temporada);
+    return [
+      temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(tarjeta))),
+      C.categorias.map(c => {
+        const items = C.productos.filter(p => p.categoriaId === c.id && !p.temporada);
+        return items.length > 0 && h("section", { class: "bloque" }, h("h2", {}, c.nombre), h("div", { class: "rejilla" }, items.map(tarjeta)));
+      })
+    ];
+  }
+
+  /* ---------- Armar torta ---------- */
+  function verTorta(k) {
+    const t = P.torta, molde = porId(C.moldes, t.moldeId), a = C.ajustes;
+    const falta = campo => mostrarErrores && k.errores.filter(e => e.campo === campo).map(e => h("p", { class: "falta", role: "alert" }, e.texto));
+    const fila = (tipo, grupo, i, marcada, precio, detalle, alCambiar) => h("label", { class: "opcion" },
+      h("input", { type: tipo, name: grupo, id: grupo + "-" + i.id, checked: marcada, disabled: i.noDisponible, onchange: ev => alCambiar(ev.currentTarget.checked) }),
+      h("span", {}, h("b", {}, i.nombre), detalle && h("span", { class: "suave" }, detalle)),
+      i.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : precio !== null && h("span", { class: "num" }, precio));
+
+    const elegirMolde = m => cambiar(() => {
+      t.moldeId = m.id;
+      const fuera = limpiar();
+      if (fuera.length) avisar("En este tamaño no se ofrece: " + fuera.join(", ") + ".", true);
+    });
+    const desde = m => { const v = C.tipos.filter(x => tiene(x, m.id) && !x.noDisponible).map(x => x.precios[m.id]); return v.length ? "desde " + pesos(Math.min(...v)) : null; };
+
+    const grupo = (clave, titulo, max, uno, varios) => {
+      const items = C.opciones.filter(o => o.grupo === clave && tiene(o, t.moldeId));
+      if (!items.length) return null;
+      const elegidas = t.opciones.filter(id => items.some(i => i.id === id));
+      const ayuda = max === 1 ? "Elige " + uno : max ? "Elige hasta " + max : "Puedes elegir " + varios;
+      return h("fieldset", { id: "paso-" + clave }, h("legend", {}, titulo), h("p", { class: "suave" }, ayuda + (clave === "sabor" ? "." : ". Es opcional.")),
+        h("div", { class: "opciones" }, items.map(i => fila(max === 1 && clave === "sabor" ? "radio" : "checkbox", clave, i, elegidas.includes(i.id), i.precios[t.moldeId] ? "+ " + pesos(i.precios[t.moldeId]) : "Incluido", null, si => {
+          if (si && max && max > 1 && elegidas.length >= max) { avisar("Puedes elegir hasta " + max + ". Quita uno para cambiarlo.", true); pintar(); return; }
+          cambiar(() => {
+            const otras = max === 1 && si ? t.opciones.filter(id => !elegidas.includes(id)) : t.opciones.filter(id => id !== i.id);
+            t.opciones = si ? [...otras, i.id] : otras;
+          });
+        }))), falta(clave));
+    };
+
+    return [
+      h("div", { class: "titulo-fila" }, h("h1", {}, "Arma tu torta"),
+        (t.moldeId || t.tipoId) && h("button", { id: "quitar-torta", onclick: () => { fotoEspecial = null; cambiar(() => { P.torta = nuevo().torta; }); } }, "Quitar torta")),
+      h("fieldset", { id: "paso-molde" }, h("legend", {}, "Tamaño"),
+        h("div", { class: "opciones" }, C.moldes.map(m => fila("radio", "molde", m, t.moldeId === m.id, desde(m), m.personas && "Rinde para " + m.personas + " personas", () => elegirMolde(m)))), falta("molde")),
+      !molde && h("p", { class: "suave" }, "Elige el tamaño para ver los tipos, sabores y diseños con su precio."),
+      molde && [
+        h("fieldset", { id: "paso-tipo" }, h("legend", {}, "Tipo de torta"),
+          h("div", { class: "opciones" }, C.tipos.filter(x => tiene(x, molde.id)).map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => cambiar(() => { t.tipoId = x.id; })))), falta("tipo")),
+        grupo("sabor", "Sabor", a.maxSabores, "un sabor", "uno o más sabores"),
+        grupo("relleno", "Relleno", a.maxRellenos, "un relleno", "uno o más rellenos"),
+        grupo("extra", "Extras", 0, "", "los que quieras"),
+        verDisenos(falta)
+      ]
+    ];
+  }
+
+  function verDisenos(falta) {
+    const t = P.torta, sirven = C.disenos.filter(d => precioDiseno(d) !== null);
+    const niveles = Object.keys(NIVELES).filter(n => sirven.some(d => d.nivel === n));
+    const especial = C.ajustes.disenoEspecialActivo;
+    if (!niveles.length && !especial) return null;
+    const elegido = porId(sirven, t.disenoId);
+    if (!niveles.includes(nivel)) nivel = elegido ? elegido.nivel : niveles[0] || "";
+    const poner = id => cambiar(() => { t.disenoId = id; if (id !== "especial") fotoEspecial = null; });
+    const archivo = h("input", { type: "file", id: "foto-especial", accept: "image/*", onchange: ev => {
+      const f = ev.currentTarget.files[0];
+      if (!f) return;
+      if (!f.type.startsWith("image/")) { avisar("Elige una foto.", true); return; }
+      if (fotoEspecial) URL.revokeObjectURL(fotoEspecial.url);
+      fotoEspecial = { archivo: f, url: URL.createObjectURL(f) };
+      pintar();
+    } });
+    return h("fieldset", { id: "paso-diseno" }, h("legend", {}, "Diseño"), h("p", { class: "suave" }, "Es opcional. Elige un nivel para ver sus fotos."),
+      niveles.length > 1 && h("div", { class: "pestanas" + (niveles.length === 3 ? " tres" : "") }, niveles.map(n => h("button", { type: "button", id: "nivel-" + n, "aria-pressed": String(n === nivel), "aria-selected": String(n === nivel), role: "tab", onclick: () => { nivel = n; pintar(); } }, NIVELES[n]))),
+      h("div", { class: "rejilla" }, sirven.filter(d => d.nivel === nivel).map(d => h("label", { class: "diseno" },
+        imagen(d, "Diseño " + d.nombre),
+        h("input", { type: "radio", name: "diseno", id: "diseno-" + d.id, checked: t.disenoId === d.id, disabled: d.noDisponible, onchange: () => poner(d.id) }),
+        h("span", {}, h("b", {}, d.nombre), d.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : h("span", { class: "num" }, precioDiseno(d) ? "+ " + pesos(precioDiseno(d)) : "Incluido"))))),
+      especial && h("label", { class: "opcion" }, h("input", { type: "radio", name: "diseno", id: "diseno-especial", checked: t.disenoId === "especial", onchange: () => poner("especial") }),
+        h("span", {}, h("b", {}, "Diseño especial"), h("span", { class: "suave" }, "Con tu foto de referencia. Te confirmamos el precio antes de que pagues."))),
+      t.disenoId === "especial" && h("div", { class: "foto" }, h("div", {}, fotoEspecial ? h("img", { src: fotoEspecial.url, alt: "Tu foto de referencia" }) : h("span", { class: "sin-foto" }, "Sin foto")),
+        h("div", {}, h("span", { class: "archivo" }, fotoEspecial ? "Cambiar foto" : "Elegir foto", archivo))),
+      t.disenoId && h("button", { type: "button", id: "sin-diseno", onclick: () => poner("") }, "Quitar diseño"),
+      falta("diseno"));
+  }
+
+  /* ---------- Armar caja ---------- */
+  function verCaja() {
+    return [h("div", { class: "bloque" }, h("h1", {}, "Arma tu caja"), h("p", { class: "suave" }, "Combina lo que quieras. El total se suma solo.")),
+      Object.keys(TIPOS_CAJA).map(tipo => {
+        const items = C.caja.filter(i => i.tipo === tipo);
+        return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
+          i.fotoUrl && h("img", { src: i.fotoUrl, alt: i.nombre, loading: "lazy" }),
+          h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
+            i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible"))
+              : Object.keys(MEDIDAS).filter(v => tiene(i, v)).map(v => h("div", { class: "medida" },
+                h("span", {}, MEDIDAS[v] + " ", h("strong", { class: "num" }, pesos(i.precios[v]))),
+                contador("c-" + i.id + "-" + v, i.nombre + ", " + MEDIDAS[v].toLowerCase(), P.caja[i.id + "|" + v], ponerEn(P.caja, i.id + "|" + v))))))));
+      })];
+  }
+
+  /* ---------- Pedido ---------- */
+  function errorTelefono() { const n = datos.telefono.replace(/\D/g, ""); return /^(56)?9\d{8}$/.test(n) ? "" : "Escribe un celular chileno, por ejemplo +56 9 y ocho números."; }
+
+  function verPedido(k) {
+    if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta, arma una caja o agrega productos del catálogo."));
+    const e = P.entrega, a = C.ajustes;
+    const falta = (...campos) => mostrarErrores && k.errores.filter(x => campos.includes(x.campo)).map(x => h("p", { class: "falta", role: "alert" }, x.texto));
+    const linea = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, l.monto === null ? "A convenir" : l.monto === 0 && l.grupo === "torta" ? "Incluido" : pesos(l.monto)));
+    // Los textos no redibujan la página: así no se pierde el cursor.
+    const texto = (clave, etiqueta, props, error) => {
+      const en = h(props.largo ? "textarea" : "input", { id: "d-" + clave, value: datos[clave], maxlength: props.largo ? 500 : 120, ...props, largo: null, oninput: () => { datos[clave] = en.value; } });
+      return h("div", {}, h("label", { class: "campo" }, etiqueta, en), mostrarErrores && error && h("p", { class: "falta", role: "alert" }, error));
+    };
+    const minima = window.fechaMinima(C, hoy());
+    const opcionComuna = (valor, t) => { const o = h("option", { value: valor }, t); o.selected = e.comuna === valor; return o; };
+    const otra = h("input", { id: "otra", value: e.otra, maxlength: 60, onchange: () => cambiar(() => { e.otra = otra.value.trim(); }) });
+    const conError = ["molde", "tipo", "sabor", "relleno", "extra", "opciones", "diseno"], tortaMal = k.errores.some(x => conError.includes(x.campo));
+
+    return [
+      h("section", { class: "bloque" }, h("h1", {}, "Tu pedido"),
+        h("div", {}, k.lineas.map(linea)),
+        tortaMal && h("div", { class: "nota" }, h("p", {}, "Tu torta está incompleta: " + k.errores.filter(x => conError.includes(x.campo)).map(x => x.texto).join(" ")), h("br"), h("button", { id: "completar", onclick: () => { ir("torta"); mostrarErrores = true; pintar(); } }, "Completar torta")),
+        falta("caja", "productos"),
+        h("div", { "aria-live": "polite" },
+          h("div", { class: "linea total" }, h("span", {}, k.confirmar.length ? "Total sin lo por convenir" : "Total"), h("span", { class: "num" }, pesos(k.total))),
+          k.abono !== null && !tortaMal && [
+            h("div", { class: "linea abono" }, h("span", {}, "Abono para reservar (" + a.abonoPct + "%)"), h("span", { class: "num" }, pesos(k.abono))),
+            h("div", { class: "linea" }, h("span", {}, "Saldo"), h("span", { class: "num" }, pesos(k.saldo)))],
+          k.confirmar.length > 0 && h("p", { class: "nota" }, "Falta confirmar " + k.confirmar.join(" y ") + ". No pagas nada hasta que te enviemos el valor final."))),
+
+      h("fieldset", {}, h("legend", {}, "Entrega"),
+        h("div", { class: "opciones dos-col" },
+          h("label", { class: "opcion" }, h("input", { type: "radio", name: "modo", id: "retiro", checked: e.modo === "retiro", onchange: () => cambiar(() => { e.modo = "retiro"; }) }), h("span", {}, h("b", {}, "Retiro"), h("span", { class: "suave" }, "$0"))),
+          h("label", { class: "opcion" }, h("input", { type: "radio", name: "modo", id: "despacho", checked: e.modo === "despacho", onchange: () => cambiar(() => { e.modo = "despacho"; }) }), h("span", {}, h("b", {}, "Despacho"), h("span", { class: "suave" }, "Según comuna")))),
+        e.modo === "despacho" && [
+          h("label", { class: "campo" }, "Comuna", h("select", { id: "comuna", onchange: ev => { const v = ev.currentTarget.value; cambiar(() => { e.comuna = v; }); } },
+            opcionComuna("", "Elige tu comuna"), comunas().map(c => opcionComuna(c.nombre, c.nombre + (c.valor === null ? " (a convenir)" : " (" + pesos(c.valor) + ")"))), opcionComuna(OTRA, "Otra comuna (a convenir)"))),
+          e.comuna === OTRA && h("label", { class: "campo" }, "¿Cuál comuna?", otra),
+          falta("comuna"),
+          texto("direccion", "Dirección", { autocomplete: "street-address" }, !datos.direccion.trim() && "Escribe la dirección de entrega.")]),
+
+      h("fieldset", {}, h("legend", {}, "Fecha y datos"),
+        h("div", {}, h("label", { class: "campo" }, "Fecha de entrega",
+          h("input", { type: "date", id: "fecha", min: minima, value: P.fecha, onchange: ev => { const v = ev.currentTarget.value; cambiar(() => { P.fecha = v; }); } })),
+          (mostrarErrores || P.fecha) && k.errores.filter(x => x.campo === "fecha").map(x => h("p", { class: "falta", role: "alert" }, x.texto)) || null,
+          a.diasMinimos > 0 && h("p", { class: "suave" }, "Pide con al menos " + a.diasMinimos + (a.diasMinimos === 1 ? " día" : " días") + " de anticipación.")),
+        texto("nombre", "Tu nombre", { autocomplete: "name" }, !datos.nombre.trim() && "Escribe tu nombre."),
+        texto("telefono", "Teléfono", { type: "tel", autocomplete: "tel" }, errorTelefono()),
+        texto("mensaje", "Mensaje o dedicatoria (opcional)", { largo: true })),
+
+      a.condiciones && h("div", {}, h("h2", {}, "Condiciones"), h("p", { class: "suave parrafos" }, a.condiciones)),
+      h("button", { id: "enviar", class: "principal ancho", onclick: enviarPedido }, k.confirmar.length ? "Enviar para confirmar valor" : "Enviar pedido y ver datos de pago")
+    ];
+  }
+
+  async function enviarPedido(ev) {
+    const boton = ev.currentTarget, k = calculo(), texto = boton.textContent;
+    const conFoto = P.torta.disenoId === "especial";
+    if (k.errores.length || !datos.nombre.trim() || errorTelefono() || (P.entrega.modo === "despacho" && !datos.direccion.trim())) {
+      mostrarErrores = true; pintar();
+      const primero = app.querySelector(".falta, .nota");
+      if (primero) primero.scrollIntoView({ block: "center" });
+      avisar("Falta completar algunos datos.", true);
+      return;
+    }
+    if (conFoto && !fotoEspecial) { ir("torta"); document.getElementById("paso-diseno").scrollIntoView({ block: "center" }); avisar("Agrega la foto de referencia del diseño especial.", true); return; }
+    boton.disabled = true; boton.textContent = "Enviando…";
+    try {
+      intento = intento || crypto.randomUUID();
+      const r = await enviar("crearPedido", { pedido: pedido(), totalVisto: k.total, intento, datos: { ...datos } });
+      if (r.cambio) {
+        usarCatalogo(r.catalogo);
+        mostrarErrores = r.calculo.errores.length > 0;
+        pintar(); scrollTo(0, 0);
+        avisar(mostrarErrores ? r.calculo.errores[0].texto : "La tienda actualizó sus precios. Revisa el total y envía de nuevo.", true);
+        return;
+      }
+      llave = { id: r.id, clave: r.clave }; enviado = r.pedido;
+      // La clave va después del #: el navegador no la envía a ningún servidor.
+      history.replaceState(null, "", "#p=" + r.id + "." + r.clave);
+      P = nuevo(); intento = ""; mostrarErrores = false; vista = "catalogo"; datos.mensaje = "";
+      try { sessionStorage.removeItem(LLAVE); } catch (e) { /* nada que borrar */ }
+      const foto = fotoEspecial; fotoEspecial = null;
+      pintar(); scrollTo(0, 0);
+      if (conFoto) await subir("referencia", foto.archivo);
+    } catch (e) { avisar(e.message, true); if (boton.isConnected) { boton.disabled = false; boton.textContent = texto; } }
+  }
+
+  /* ---------- Pedido enviado: pago y comprobante ---------- */
+  const ESTADOS = {
+    cotizacion: ["Cotización", "Revisa el detalle. Si estás de acuerdo, avísanos por WhatsApp para reservar."],
+    recibido: ["Pedido recibido", "Para reservar, transfiere el abono y sube tu comprobante. Queda confirmado cuando verifiquemos el pago en el banco."],
+    por_confirmar: ["Por confirmar", "Vamos a revisar tu pedido y a poner el valor que falta. No pagues todavía."],
+    abonado: ["Abono verificado", "Tu pedido está confirmado."],
+    en_produccion: ["En producción", "Estamos preparando tu pedido."],
+    entregado: ["Entregado", "Gracias por tu compra."],
+    anulado: ["Anulado", "Este pedido fue anulado. Si es un error, escríbenos."]
+  };
+  let subiendo = false;
+
+  async function subir(tipo, archivo) {
+    if (!archivo || subiendo) return;
+    const esPdf = archivo.type === "application/pdf";
+    if (!esPdf && !archivo.type.startsWith("image/")) { avisar("Elige una foto o un PDF.", true); return; }
+    if (esPdf && archivo.size > 4000000) { avisar("El PDF pesa más de 4 MB. Sube una captura de pantalla.", true); return; }
+    subiendo = true; pintar();
+    try {
+      let listo = archivo;
+      if (!esPdf) { try { listo = await achicar(archivo); } catch (e) { throw new Error("No se pudo leer esa imagen. Prueba con una captura de pantalla."); } }
+      const r = await enviar("subirArchivo", { ...llave, tipo, base64: await enBase64(listo) });
+      enviado = r.pedido;
+      avisar(tipo === "comprobante" ? "Comprobante recibido." : "Foto recibida.");
+    } catch (e) { avisar(e.message, true); }
+    subiendo = false; pintar();
+  }
+
+  function selector(id, texto, tipo, acepta) {
+    return h("span", { class: "archivo" + (tipo === "comprobante" && enviado.comprobantes ? "" : " principal-suave") }, subiendo ? "Subiendo…" : texto,
+      h("input", { type: "file", id, accept: acepta, disabled: subiendo, "aria-label": texto, onchange: ev => subir(tipo, ev.currentTarget.files[0]) }));
+  }
+
+  function pintarEnviado() {
+    const p = enviado, a = C.ajustes, [titulo, ayuda] = ESTADOS[p.estado];
+    window.DF.precargarLogo(pedirLogo, "logo.png");
+    const espera = p.estado === "recibido" && p.comprobantes > 0;
+    const nombreDoc = p.tipo === "cotizacion" ? "la cotización" : "el pedido";
+    const mensaje = "Hola, soy " + p.nombre + ". Te escribo por " + nombreDoc + " N° " + p.numero + (p.fecha ? ", para el " + dia(p.fecha) : "") + ". "
+      + (p.estado === "cotizacion" ? "Estoy de acuerdo y quiero reservar." : p.estado === "por_confirmar" ? "Quedo atento al valor final." : p.comprobantes ? "Ya subí el comprobante del abono de " + pesos(p.abono) + "." : "Total: " + pesos(p.total) + ".");
+    const fila = (t, v, c) => h("div", { class: "linea" + (c ? " " + c : "") }, h("span", {}, t), h("span", { class: "num" }, v));
+    const y = scrollY;
+    app.replaceChildren(cabecera(), h("main", { class: "pagina enviado" },
+      h("section", { class: "bloque" }, h("p", { class: "suave" }, "N° " + p.numero + (p.fecha ? ", para el " + dia(p.fecha) : "")),
+        h("h1", {}, espera ? "Comprobante recibido" : titulo),
+        h("p", {}, espera ? "Revisaremos el pago en el banco y confirmaremos tu pedido." : p.estado === "recibido" && !(p.banco && p.abono !== null) ? "Ya tenemos tu pedido." : ayuda),
+        p.estado === "por_confirmar" && h("p", { class: "nota" }, "Falta confirmar " + p.confirmar.join(" y ") + "."),
+        p.estado === "por_confirmar" && p.especial && !p.referencia && h("div", {}, selector("subir-ref", "Subir foto de referencia", "referencia", "image/*"))),
+
+      p.estado === "recibido" && (p.banco && p.abono !== null ? h("section", { class: "tarjeta" },
+        h("div", { class: "titulo-fila" }, h("h2", {}, espera ? "Abono informado: " + pesos(p.abono) : "Transfiere " + pesos(p.abono)),
+          !espera && h("button", { id: "copiar", onclick: async () => {
+            try { await navigator.clipboard.writeText(textoBanco(p.banco) + "\nMonto: " + pesos(p.abono)); avisar("Datos copiados"); }
+            catch (e) { avisar("No se pudo copiar. Mantén presionado el texto para copiarlo.", true); }
+          } }, "Copiar datos")),
+        !espera && h("p", { class: "parrafos" }, textoBanco(p.banco)),
+        p.puedeSubir && h("div", { class: "bloque" }, h("p", { class: "suave" }, p.comprobantes ? "No vuelvas a transferir. Si te equivocaste de archivo, puedes subir otro." : "Después de transferir, sube la captura o el PDF. Solo lo ve la tienda."),
+          selector("subir-comp", p.comprobantes ? "Subir otro comprobante" : "Subir comprobante", "comprobante", "image/*,application/pdf")))
+        : h("p", { class: "nota" }, "Te enviaremos los datos para pagar por WhatsApp.")),
+
+      a.whatsapp && h("a", { class: "boton-verde", id: "whatsapp", href: "https://wa.me/" + a.whatsapp + "?text=" + encodeURIComponent(mensaje), target: "_blank", rel: "noopener noreferrer" }, "Avisar por WhatsApp"),
+
+      h("section", {}, h("h2", {}, "Detalle"), p.lineas.map(l => fila(l.texto, l.monto === null ? "A convenir" : l.monto === 0 && l.grupo === "torta" ? "Incluido" : pesos(l.monto))),
+        fila(p.confirmar.length ? "Total sin lo por convenir" : "Total", pesos(p.total), "total"),
+        p.abono !== null && [fila("Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), "abono"), fila("Saldo", pesos(p.saldo))],
+        p.mensaje && h("p", { class: "suave parrafos" }, "Mensaje: " + p.mensaje),
+        p.tipo === "cotizacion" && p.vence && h("p", { class: "suave" }, "Válida hasta el " + dia(p.vence) + ".")),
+      h("button", { id: "pdf", onclick: async ev => {
+        const b = ev.currentTarget; b.disabled = true;
+        try { await window.DF.entregarPdf(p, a, p.banco, pedirLogo, "logo.png", false); } catch (e) { avisar("No se pudo crear el PDF.", true); }
+        b.disabled = false;
+      } }, "Descargar PDF"),
+      h("p", { class: "suave" }, "Guarda el link de esta página para volver a ver tu pedido."),
+      h("button", { id: "otro", onclick: () => { llave = enviado = null; history.replaceState(null, "", location.pathname); pintar(); scrollTo(0, 0); } }, "Hacer otro pedido")));
+    scrollTo(0, y);
+  }
+
+  /** Lee el link de un pedido: #p=id.clave */
+  async function abrirLink() {
+    const m = /^#p=([\w-]+)\.([\w-]+)$/.exec(location.hash);
+    if (!m) return false;
+    const l = { id: m[1], clave: m[2] };
+    enviado = (await enviar("verPedido", l)).pedido; llave = l;
+    return true;
+  }
+
+  /* ---------- Inicio ---------- */
+  async function iniciar() {
+    try {
+      const [r] = await Promise.all([pedir(), abrirLink().catch(e => { avisar(e.message, true); return false; })]);
+      try {
+        const g = JSON.parse(sessionStorage.getItem(LLAVE)), n = nuevo();
+        if (g && g.torta && Array.isArray(g.torta.opciones) && g.entrega) P = { ...n, ...g, torta: { ...n.torta, ...g.torta }, entrega: { ...n.entrega, ...g.entrega } };
+      } catch (e) { P = nuevo(); }
+      usarCatalogo(r.catalogo);
+      pintar();
+    } catch (e) {
+      app.replaceChildren(h("div", { class: "vacio" }, h("h1", {}, "No pudimos cargar el catálogo"), h("p", {}, "Revisa tu internet e intenta de nuevo."), h("button", { onclick: iniciar }, "Reintentar")));
+    }
+  }
+  // Al volver a la página se traen los cambios de la tienda, sin interrumpir a quien está escribiendo.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !C || subiendo || Date.now() - leido < 30000) return;
+    try {
+      if (llave) { const l = llave, r = await enviar("verPedido", l); leido = Date.now(); if (llave === l) { enviado = r.pedido; pintar(); } return; }
+      const r = await pedir();
+      if (usarCatalogo(r.catalogo)) pintar();
+    } catch (e) { /* se sigue con lo que hay; el servidor revisa al enviar */ }
+  });
+  window.addEventListener("hashchange", async () => { try { if (await abrirLink()) { pintar(); scrollTo(0, 0); } } catch (e) { avisar(e.message, true); } });
+  iniciar();
+})();
