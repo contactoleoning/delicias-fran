@@ -15,6 +15,8 @@ window.DF = (() => {
     return e;
   }
   const pesos = n => "$" + String(n).replace(/\B(?=(\d{3})+$)/g, ".");
+  /** Valor de una línea del pedido. Lo que va dentro del precio de la torta dice "Incluido". */
+  const montoLinea = l => l.monto === null ? "A convenir" : l.monto === 0 && l.grupo === "torta" ? "Incluido" : pesos(l.monto);
   let reloj;
   function avisar(texto, mal) {
     const aviso = document.getElementById("aviso");
@@ -42,5 +44,5 @@ window.DF = (() => {
     } finally { URL.revokeObjectURL(u); }
   }
   const enBase64 = archivo => new Promise((si, no) => { const l = new FileReader(); l.onload = () => si(l.result.split(",")[1]); l.onerror = no; l.readAsDataURL(archivo); });
-  return { h, pesos, avisar, achicar, enBase64, cargarImagen };
+  return { h, pesos, montoLinea, avisar, achicar, enBase64, cargarImagen };
 })();

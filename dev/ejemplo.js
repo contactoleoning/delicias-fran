@@ -8,7 +8,7 @@ function cargarEjemplo(fotos) {
   let D = api('estado').datos;
   const A = g('moldes', { nombre: 'Molde ejemplo chico', personas: '10' }), B = g('moldes', { nombre: 'Molde ejemplo grande', personas: '20-25' });
   D.tipos.slice(0, 3).forEach((t, i) => g('tipos', { ...t, precios: i === 2 ? { [A]: 15000 } : { [A]: 10000 + i * 2000, [B]: 20000 + i * 2000 } }));
-  [['Sabor uno', 'sabor', 0, 0], ['Sabor dos', 'sabor', 1000, 2000], ['Relleno uno', 'relleno', 1500, 2500], ['Relleno dos', 'relleno', 2000, 3000], ['Extra chico', 'extra', 1000, null]]
+  [['Sabor uno', 'sabor', 0, 0], ['Sabor dos', 'sabor'], ['Relleno uno', 'relleno'], ['Relleno dos', 'relleno'], ['Extra chico', 'extra', 1000, null], ['Extra doble', 'extra', 2000, 3000]]
     .forEach(([nombre, grupo, a, b]) => g('opciones', { nombre, grupo, precios: { [A]: a, [B]: b } }));
   ['basico', 'basico', 'medio', 'premium'].forEach((nivel, i) => g('disenos', { nombre: 'Diseño ejemplo ' + (i + 1), nivel, modoPrecio: 'unico', fotoId: foto(), precios: { unico: 3000 * (i + 1) } }));
   Object.entries({ galleta: 'Galleta ejemplo', alfajor: 'Alfajor ejemplo', cuchufli: 'Cuchuflí ejemplo' }).forEach(([tipo, nombre], i) => g('caja', { tipo, nombre, fotoId: i ? foto() : '', precios: { unidad: 500, docena: 5500, ciento: i ? 40000 : null } }));

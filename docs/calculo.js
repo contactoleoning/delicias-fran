@@ -36,8 +36,9 @@ function calcularPedido(cat, pedido, hoy) {
         cuenta[o.grupo]++;
         linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
       });
-      [['sabor', cat.ajustes.maxSabores, 'sabores'], ['relleno', cat.ajustes.maxRellenos, 'rellenos']].forEach(function (m) {
-        if (m[1] && cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
+      // Van incluidos en el precio de la torta: sin un máximo configurado, se elige uno.
+      [['sabor', cat.ajustes.maxSabores || 1, 'sabores'], ['relleno', cat.ajustes.maxRellenos || 1, 'rellenos']].forEach(function (m) {
+        if (cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
       });
       if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null; })) {
         error('sabor', 'Elige el sabor de la torta.');

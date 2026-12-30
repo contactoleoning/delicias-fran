@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const { h, pesos, avisar, achicar, enBase64, textoBanco, dia } = window.DF;
+  const { h, pesos, montoLinea, avisar, achicar, enBase64, textoBanco, dia } = window.DF;
   const app = document.getElementById("app");
   const LLAVE = "deliciasFranPedido";
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
@@ -161,9 +161,10 @@
       const items = C.opciones.filter(o => o.grupo === clave && tiene(o, t.moldeId));
       if (!items.length) return null;
       const elegidas = t.opciones.filter(id => items.some(i => i.id === id));
-      const ayuda = max === 1 ? "Elige " + uno : max ? "Elige hasta " + max : "Puedes elegir " + varios;
+      const incluido = clave !== "extra";
+      const ayuda = (max === 1 ? "Elige " + uno : max ? "Elige hasta " + max : "Puedes agregar " + varios) + (incluido ? ", va incluido en el precio" : ", se suman al precio");
       return h("fieldset", { id: "paso-" + clave }, h("legend", {}, titulo), h("p", { class: "suave" }, ayuda + (clave === "sabor" ? "." : ". Es opcional.")),
-        h("div", { class: "opciones" }, items.map(i => fila(max === 1 && clave === "sabor" ? "radio" : "checkbox", clave, i, elegidas.includes(i.id), i.precios[t.moldeId] ? "+ " + pesos(i.precios[t.moldeId]) : "Incluido", null, si => {
+        h("div", { class: "opciones" }, items.map(i => fila(max === 1 && clave === "sabor" ? "radio" : "checkbox", clave, i, elegidas.includes(i.id), incluido ? null : i.precios[t.moldeId] ? "+ " + pesos(i.precios[t.moldeId]) : "Incluido", null, si => {
           if (si && max && max > 1 && elegidas.length >= max) { avisar("Puedes elegir hasta " + max + ". Quita uno para cambiarlo.", true); pintar(); return; }
           cambiar(() => {
             const otras = max === 1 && si ? t.opciones.filter(id => !elegidas.includes(id)) : t.opciones.filter(id => id !== i.id);
@@ -181,8 +182,8 @@
       molde && [
         h("fieldset", { id: "paso-tipo" }, h("legend", {}, "Tipo de torta"),
           h("div", { class: "opciones" }, C.tipos.filter(x => tiene(x, molde.id)).map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => cambiar(() => { t.tipoId = x.id; })))), falta("tipo")),
-        grupo("sabor", "Sabor", a.maxSabores, "un sabor", "uno o más sabores"),
-        grupo("relleno", "Relleno", a.maxRellenos, "un relleno", "uno o más rellenos"),
+        grupo("sabor", "Sabor", a.maxSabores || 1, "un sabor"),
+        grupo("relleno", "Relleno", a.maxRellenos || 1, "un relleno"),
         grupo("extra", "Extras", 0, "", "los que quieras"),
         verDisenos(falta)
       ]
@@ -241,7 +242,7 @@
     if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta, arma una caja o agrega productos del catálogo."));
     const e = P.entrega, a = C.ajustes;
     const falta = (...campos) => mostrarErrores && k.errores.filter(x => campos.includes(x.campo)).map(x => h("p", { class: "falta", role: "alert" }, x.texto));
-    const linea = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, l.monto === null ? "A convenir" : l.monto === 0 && l.grupo === "torta" ? "Incluido" : pesos(l.monto)));
+    const linea = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, montoLinea(l)));
     // Los textos no redibujan la página: así no se pierde el cursor.
     const texto = (clave, etiqueta, props, error) => {
       const en = h(props.largo ? "textarea" : "input", { id: "d-" + clave, value: datos[clave], maxlength: props.largo ? 500 : 120, ...props, largo: null, oninput: () => { datos[clave] = en.value; } });
@@ -384,7 +385,7 @@
 
       a.whatsapp && h("a", { class: "boton-verde", id: "whatsapp", href: "https://wa.me/" + a.whatsapp + "?text=" + encodeURIComponent(mensaje), target: "_blank", rel: "noopener noreferrer" }, "Avisar por WhatsApp"),
 
-      h("section", {}, h("h2", {}, "Detalle"), p.lineas.map(l => fila(l.texto, l.monto === null ? "A convenir" : l.monto === 0 && l.grupo === "torta" ? "Incluido" : pesos(l.monto))),
+      h("section", {}, h("h2", {}, "Detalle"), p.lineas.map(l => fila(l.texto, montoLinea(l))),
         fila(p.confirmar.length ? "Total sin lo por convenir" : "Total", pesos(p.total), "total"),
         p.abono !== null && [fila("Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), "abono"), fila("Saldo", pesos(p.saldo))],
         p.mensaje && h("p", { class: "suave parrafos" }, "Mensaje: " + p.mensaje),

@@ -54,14 +54,14 @@ es('tipo repetido', guardar('tipos', { nombre: 'merengue' }).ok, false);
 
 // Sabores: $0 permitido; mismo nombre en otro grupo permitido
 var sab = guardar('opciones', { nombre: 'Prueba', grupo: 'sabor', precios: { [m1]: 0 } }).id;
-es('sabor $0 visible', publico().opciones[0].precios, { [m1]: 0 });
+es('sabor incluido en todos los tamaños', publico().opciones[0].precios, { [m1]: 0, [m2]: 0 });
 es('otro grupo', guardar('opciones', { nombre: 'Prueba', grupo: 'relleno' }).ok, true);
 es('grupo inválido', guardar('opciones', { nombre: 'X', grupo: 'nada' }).ok, false);
 
 // Disponible, ocultar, ordenar
 api('marcar', { entidad: 'opciones', id: sab, campo: 'noDisponible', valor: true });
-es('no disponible sigue a la vista, marcado', publico().opciones.map(o => o.noDisponible), [true]);
-api('marcar', { entidad: 'opciones', id: sab, campo: 'oculto', valor: true }); es('oculto', publico().opciones.length, 0);
+es('no disponible sigue a la vista, marcado', publico().opciones.filter(o => o.id === sab).map(o => o.noDisponible), [true]);
+api('marcar', { entidad: 'opciones', id: sab, campo: 'oculto', valor: true }); es('oculto', publico().opciones.some(o => o.id === sab), false);
 es('campo prohibido', api('marcar', { entidad: 'opciones', id: sab, campo: 'nombre', valor: true }).ok, false);
 api('ordenar', { entidad: 'tipos', ids: [D.tipos[1].id, D.tipos[0].id] });
 es('orden', D.tipos.map(t => t.nombre), ['Mil hojas', 'Bizcocho', 'Hojarasca', 'Merengue']);
@@ -126,13 +126,16 @@ var F = '2030-01-10', coti = pedido => calcularPedido(publico(), pedido, hoy_())
 var torta = x => Object.assign({ moldeId: A, tipoId: T, opciones: [S1, R1, X1], disenoId: DU }, x);
 var campos = c => c.errores.map(e => e.campo);
 var c1 = coti({ torta: torta(), caja: [{ id: C, variante: 'docena', cantidad: 2 }, { id: C, variante: 'unidad', cantidad: 3 }], productos: [{ id: P, cantidad: 2 }], entrega: { modo: 'despacho', comuna: 'Macul' }, fecha: F });
-es('total completo', [c1.total, c1.abono, c1.saldo, c1.errores, c1.lineas.length], [10000 + 0 + 1000 + 300 + 5000 + 10000 + 1500 + 5000 + 3000, 17900, 17900, [], 9]);
+es('total completo', [c1.total, c1.abono, c1.saldo, c1.errores, c1.lineas.length], [10000 + 300 + 5000 + 10000 + 1500 + 5000 + 3000, 17400, 17400, [], 9]);
 var c2 = coti({ torta: torta({ moldeId: B, opciones: [S1, R1], disenoId: DM }), entrega: { modo: 'retiro' }, fecha: F });
-es('cambia el molde y recalcula', [c2.total, c2.errores], [18000 + 500 + 1500 + 8000, []]);
+es('cambia el molde y recalcula', [c2.total, c2.errores], [18000 + 8000, []]);
 es('opción sin precio en ese molde', campos(coti({ torta: torta({ moldeId: B }), fecha: F })), ['extra']);
 es('tipo sin precio en ese molde', campos(coti({ torta: torta({ moldeId: B, tipoId: T2, opciones: [S1] }), fecha: F })), ['tipo']);
 es('máximo de sabores', campos(coti({ torta: torta({ opciones: [S1, S2] }), fecha: F })), ['sabor']);
-es('opción repetida se cobra una vez', coti({ torta: torta({ opciones: [S1, R1, R1] }), fecha: F }).total, 16000);
+es('extra repetido se cobra una vez', coti({ torta: torta({ opciones: [S1, X1, X1] }), fecha: F }).total, 15300);
+es('sabores y rellenos nunca suman, aunque manden un precio', [de('opciones', S2).precios[B].valor, ESTADO.hojas.Precios.some(f => [S1, S2, R1].includes(f[0]))], [0, false]);
+es('sin máximo configurado se elige un relleno', campos(coti({ torta: torta({ opciones: [S1, R1, op('R2', 'relleno')] }), fecha: F })), ['relleno']);
+es('extra sin precio no se muestra', [guardar('opciones', { nombre: 'X0', grupo: 'extra' }).ok, publico().opciones.some(o => o.nombre === 'X0')], [true, false]);
 es('sabor obligatorio', campos(coti({ torta: torta({ opciones: [] }), fecha: F })), ['sabor']);
 es('torta incompleta', campos(coti({ torta: { tipoId: T }, fecha: F })), ['molde']);
 es('precio enviado por el cliente se ignora', coti({ productos: [{ id: P, cantidad: 1, precio: 1, precios: { unico: 1 } }], total: 1, fecha: F }).total, 2500);

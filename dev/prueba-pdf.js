@@ -1,5 +1,5 @@
 // Genera un PDF de muestra: jsc dev/prueba-pdf.js -- <raíz> <salida> [ítems extra] [logo.jpg de 282x74]
-var window = this; var pesos = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, '.'); window.DF = { pesos };
+var window = this; var pesos = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, '.'); window.DF = { pesos, montoLinea: l => l.monto === null ? 'A convenir' : pesos(l.monto) };
 load(arguments[0] + '/docs/pdf.js');
 var l = [{ grupo: 'torta', texto: 'Torta Bizcocho, Molde ejemplo (10 personas)', monto: 10000 }, { grupo: 'libre', texto: 'Ítem con (paréntesis) \\ y ñandú “comillas” 🎂 ' + 'muy largo '.repeat(20), monto: 1234567 }];
 for (var i = 0; i < Number(arguments[2] || 0); i++) l.push({ grupo: 'libre', texto: 'Ítem ' + i, monto: 1000 });

@@ -122,13 +122,13 @@
 
   /** Arma el documento desde un pedido o cotización. a: ajustes del negocio. banco: datos bancarios o null. */
   function documento(p, a, banco) {
-    const { pesos } = window.DF, conv = m => m === null ? "A convenir" : pesos(m);
+    const { pesos } = window.DF, conv = l => window.DF.montoLinea(l);
     return {
       titulo: p.tipo === "cotizacion" ? "COTIZACIÓN" : "PEDIDO", numero: p.numero,
       negocio: a.negocioNombre, bajada: a.negocioBajada, ubicacion: a.negocioUbicacion,
       datos: [["Fecha", diaDe(p.creado)], ["Fecha de entrega", dia(p.fecha) || "Por definir"], ["Cliente", p.nombre], ["Mensaje", p.mensaje]],
       // El despacho siempre va al final y siempre aparece.
-      lineas: [...p.lineas.filter(l => l.grupo !== "entrega"), ...p.lineas.filter(l => l.grupo === "entrega")].map(l => [l.texto, conv(l.monto)])
+      lineas: [...p.lineas.filter(l => l.grupo !== "entrega"), ...p.lineas.filter(l => l.grupo === "entrega")].map(l => [l.texto, conv(l)])
         .concat(p.lineas.some(l => l.grupo === "entrega") ? [] : [["Despacho", "No incluido"]]),
       totales: [[p.confirmar.length ? "Total sin lo por convenir" : "Total", pesos(p.total), true, false]]
         .concat(p.abono === null ? [] : [["Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), false, true], ["Saldo", pesos(p.saldo), false, false]]),

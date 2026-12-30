@@ -252,6 +252,7 @@ function huella_(x) {
   return h.toString(36) + t.length;
 }
 function huellaItem_(ent, i, precios) {
+  if (incluido_(i)) precios = {};
   return huella_([i.nombre, i.oculto, i.noDisponible]
     .concat(Object.keys(ENTIDADES[ent].campos).map(function (c) { return i[c]; }))
     .concat(Object.keys(precios).sort().map(function (v) { return v + '=' + precios[v]; })));
@@ -373,8 +374,15 @@ function leerTodo_() {
     t[e] = leerItems_(e);
     if (ENTIDADES[e].variantes) t[e].forEach(function (i) { i.precios = precios[i.id] || {}; });
   });
+  // Sabores y rellenos no llevan valor: se ofrecen en todos los moldes, incluidos en el precio de la torta.
+  t.opciones.filter(incluido_).forEach(function (o) {
+    o.precios = {};
+    t.moldes.forEach(function (m) { o.precios[m.id] = { valor: 0, actualizado: '' }; });
+  });
   return t;
 }
+
+function incluido_(i) { return i.grupo === 'sabor' || i.grupo === 'relleno'; }
 
 function leerItems_(entidad) {
   var campos = ENTIDADES[entidad].campos;
@@ -435,10 +443,10 @@ function motivoOculto_(entidad, item, t) {
   }
   if (entidad === 'moldes') {
     return t.tipos.some(function (x) { return !x.oculto && x.precios[item.id]; })
-      ? '' : 'Ningún tipo de torta tiene precio en este molde';
+      ? '' : 'Ninguna torta tiene precio en este tamaño';
   }
   if (entidad === 'tipos' || entidad === 'opciones' || (entidad === 'disenos' && item.modoPrecio === 'molde')) {
-    if (!moldes.length) return 'Falta un molde visible';
+    if (!moldes.length) return 'Falta crear un tamaño';
     if (!porMolde(item)) return 'Sin precio';
   } else if (!Object.keys(item.precios).length) {
     return entidad === 'zonas' ? 'Sin valor: sale "a convenir"' : 'Sin precio';
@@ -537,6 +545,7 @@ function prepararPrecios_(ent, item, nuevos) {
   var def = ENTIDADES[ent], v = def.variantes;
   if (v === 'diseno') v = item.modoPrecio === 'molde' ? 'moldes' : ['unico'];
   if (v === 'moldes') v = leerItems_('moldes').map(function (m) { return m.id; });
+  if (incluido_(item)) v = [];
   var tabla = leerTabla_('Precios'), antes = {};
   var otras = tabla.filter(function (f) {
     if (String(f.itemId) !== item.id) return true;
@@ -649,8 +658,9 @@ function calcularPedido(cat, pedido, hoy) {
         cuenta[o.grupo]++;
         linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
       });
-      [['sabor', cat.ajustes.maxSabores, 'sabores'], ['relleno', cat.ajustes.maxRellenos, 'rellenos']].forEach(function (m) {
-        if (m[1] && cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
+      // Van incluidos en el precio de la torta: sin un máximo configurado, se elige uno.
+      [['sabor', cat.ajustes.maxSabores || 1, 'sabores'], ['relleno', cat.ajustes.maxRellenos || 1, 'rellenos']].forEach(function (m) {
+        if (cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
       });
       if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null; })) {
         error('sabor', 'Elige el sabor de la torta.');
