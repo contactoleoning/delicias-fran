@@ -73,12 +73,14 @@ fieldset > .suave { margin-top: -6px; }
 
 /* Bienvenida: logo y ondas de agua antes del menú (portada.js) */
 @property --onda { syntax: "<length>"; inherits: false; initial-value: 0px; }
-#agua { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; pointer-events: none; transition: opacity .7s ease-out; }
+#agua { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; pointer-events: none; transition: opacity 2.6s ease-in-out; }
 #agua.se-va { opacity: 0; }
-#portada { position: fixed; inset: 0; z-index: 21; display: grid; place-items: center; padding: 24px; transition: opacity 1s cubic-bezier(.25, .1, .25, 1); }
+#portada { position: fixed; inset: 0; z-index: 21; display: grid; place-items: center; padding: 24px; transition: opacity 1.6s ease-in-out; }
 #portada.se-va { opacity: 0; pointer-events: none; }
 #portada button { max-width: 100%; padding: 8px; border: 1px solid #d9c1c3; border-radius: 999px; background: #fff; opacity: 0; transition: transform .15s ease-out, opacity .7s ease-out; }
 #portada.llega button { opacity: 1; }
+#portada p { position: absolute; inset: calc(50% + 100px) 0 auto; text-align: center; color: var(--tinta-suave); opacity: 0; transition: opacity 1s ease-out 1s; }
+#portada.llega p { opacity: 1; }
 #portada button:active { transform: scale(.96); }
 #portada span { display: block; padding: 36px 30px; border-radius: 999px; background: var(--rosa-claro); }
 /* El logo viene sobre blanco: al multiplicar, ese blanco toma el rosa del óvalo. */
@@ -91,5 +93,5 @@ fieldset > .suave { margin-top: -6px; }
   opacity: 1; --onda: 170vmax;
   -webkit-mask-image: radial-gradient(circle at 50% var(--centro, 50vh), #000 calc(var(--onda) - 60vmax), transparent var(--onda));
   mask-image: radial-gradient(circle at 50% var(--centro, 50vh), #000 calc(var(--onda) - 60vmax), transparent var(--onda));
-  transition: opacity 1.3s cubic-bezier(.25, .1, .25, 1), --onda 2.6s cubic-bezier(.3, .1, .4, 1);
+  transition: opacity 3.4s ease-in-out, --onda 4.6s cubic-bezier(.35, .1, .5, 1);
 }

@@ -1,5 +1,5 @@
 "use strict";
-// Bienvenida: logo al centro y ondas de agua. El menú aparece detrás de la onda, cuando el catálogo ya cargó.
+// Bienvenida: logo al centro y ondas de agua. Se queda así hasta que tocan el logo; ahí el menú aparece lento, detrás de la onda.
 window.PORTADA = (() => {
   const raiz = document.documentElement, portada = document.getElementById("portada"), agua = document.getElementById("agua"), app = document.getElementById("app");
   const nada = { abrir() {} };
@@ -9,7 +9,6 @@ window.PORTADA = (() => {
 
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const logo = portada.querySelector("button"), foto = logo.querySelector("img");
-  let inicio = 0; // momento en que el logo ya se ve
   raiz.classList.add("con-portada");
   app.inert = true;
 
@@ -67,45 +66,42 @@ window.PORTADA = (() => {
   }
 
   /* ---------- Secuencia ---------- */
-  let lista = false, apuro = false, abriendo = false, reloj = 0;
-  const onda = () => { gota(15, 165); setTimeout(() => gota(10, 85), 190); };
+  let lista = false, tocado = false, abriendo = false, reloj = 0;
+  const pista = portada.querySelector("p");
+  const onda = () => { if (document.hidden) return; gota(15, 165); setTimeout(() => gota(10, 85), 190); };
   function abrirYa() {
     if (abriendo) return;
     abriendo = true;
     clearInterval(reloj);
     onda();
-    setTimeout(() => portada.classList.add("se-va"), quieto ? 0 : 650);
+    const espera = quieto ? 0 : 1300; // la onda sale primero; después asoma el menú
+    setTimeout(() => portada.classList.add("se-va"), quieto ? 0 : 600);
     setTimeout(() => {
       app.style.setProperty("--centro", scrollY + innerHeight / 2 + "px");
-      app.inert = false;
       raiz.classList.add("abre");
-    }, quieto ? 100 : 950);
-    setTimeout(() => agua.classList.add("se-va"), 3000);
+    }, espera);
+    setTimeout(() => { app.inert = false; }, espera + 1200); // un segundo toque no elige algo que aún no se ve
+    setTimeout(() => agua.classList.add("se-va"), espera + 1800);
     setTimeout(() => {
       viva = false;
       removeEventListener("resize", medir);
       raiz.classList.remove("con-portada", "abre");
       portada.remove(); agua.remove();
-    }, 3700);
-  }
-  function intentar() {
-    if (lista && inicio) setTimeout(abrirYa, apuro || quieto ? 0 : Math.max(0, 1500 - (performance.now() - inicio)));
+    }, espera + 4800);
   }
   // Todo parte cuando el logo está en pantalla: con internet lento no se pierde el comienzo.
   function empezar(t) {
-    inicio = performance.now();
     portada.classList.add("llega");
-    intentar();
     if (quieto) return;
     medir();
     addEventListener("resize", medir);
     previo = t; cuadro(t);
     setTimeout(() => { if (!abriendo) gota(12, 90); }, 250);
-    reloj = setInterval(onda, 2800); // mientras carga el catálogo, el agua sigue
+    reloj = setInterval(onda, 2800); // el agua sigue mientras nadie toque el logo
   }
   const logoListo = () => requestAnimationFrame(() => requestAnimationFrame(empezar));
   if (foto.complete) logoListo(); else { foto.onload = foto.onerror = logoListo; }
-  logo.addEventListener("click", () => { if (abriendo || !inicio) return; apuro = true; if (lista) abrirYa(); else onda(); });
+  logo.addEventListener("click", () => { if (abriendo || tocado) return; tocado = true; if (lista) abrirYa(); else { onda(); pista.textContent = "Cargando…"; } });
 
-  return { /** El menú ya está dibujado: se puede mostrar. */ abrir() { lista = true; intentar(); } };
+  return { /** El menú ya está dibujado: se puede mostrar cuando toquen el logo. */ abrir() { lista = true; if (tocado) abrirYa(); } };
 })();

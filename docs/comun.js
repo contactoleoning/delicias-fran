@@ -59,7 +59,7 @@ window.DF = (() => {
       }
       if (!nueva || !libre()) return;
       // Una sola recarga por versión, para no quedar dando vueltas si la red aún entrega la anterior.
-      try { if (sessionStorage.getItem("recargado") === nueva) return; sessionStorage.setItem("recargado", nueva); sessionStorage.setItem("sinPortada", "1"); } catch (e) { return; }
+      try { if (sessionStorage.getItem("recargado") === nueva) return; sessionStorage.setItem("recargado", nueva); if (!document.getElementById("portada")) sessionStorage.setItem("sinPortada", "1"); } catch (e) { return; }
       location.reload();
     };
     revisar();
