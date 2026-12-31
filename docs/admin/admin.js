@@ -111,13 +111,12 @@
   function verCatalogo() {
     const a = D.ajustes;
     return h("div", { class: "pagina" },
-      h("p", { class: "nota" }, h("strong", {}, "Cómo se arma el precio: "), "torta completa según su tamaño, más los extras y el diseño que elija el cliente. Los sabores y rellenos van incluidos."),
+      h("p", { class: "nota" }, h("strong", {}, "Cómo se arma el precio: "), "torta completa según su tamaño, más los extras y el diseño que elija el cliente. El sabor va incluido."),
       interruptor("Sección Temporada", a.temporadaActiva ? "Encendida: se ven los productos marcados como temporada." : "Apagada: los productos de temporada están ocultos.", "temporadaActiva"),
       interruptor("Diseño especial", a.disenoEspecialActivo ? "Encendido: el cliente podrá enviar una foto. Queda por confirmar y sin pago hasta cotizarlo." : "Apagado: el cliente solo elige de la galería.", "disenoEspecialActivo"),
       seccion("Tamaños (moldes)", "moldes", "Agregar tamaño", [{ items: D.moldes, nuevo: {} }]),
       seccion("Tortas y su precio", "tipos", "Agregar torta", [{ items: D.tipos, nuevo: {} }], "Precio de la torta completa, por tamaño."),
       seccion("Sabores", "opciones", "Agregar sabor", soloGrupo("sabor"), "Incluidos en el precio de la torta. En Editar eliges en qué tortas se ofrece cada uno."),
-      seccion("Rellenos (opcional)", "opciones", "Agregar relleno", soloGrupo("relleno"), "Incluidos en el precio. Si no agregas ninguno, el cliente no ve este paso."),
       seccion("Extras que se cobran", "opciones", "Agregar extra", soloGrupo("extra"), "Lo adicional que suma al precio, por ejemplo doble manjar."),
       seccion("Diseños", "disenos", "Agregar diseño", porCampo("disenos", "nivel", NIVELES)),
       seccion("Galletas, alfajores y cuchuflí", "caja", "Agregar", porCampo("caja", "tipo", TIPOS_CAJA)),
@@ -150,7 +149,7 @@
       !grupos.length && h("p", { class: "suave" }, "Crea primero una categoría."));
   }
 
-  const incluido = i => i.grupo === "sabor" || i.grupo === "relleno";
+  const incluido = i => i.grupo === "sabor";
   const paraTortas = i => {
     const n = D.tipos.filter(t => i.tipos && i.tipos.includes(t.id)).map(t => t.nombre);
     return !i.tipos || !i.tipos.length ? "En todas las tortas" : n.length ? "Solo en: " + n.join(", ") : "Sin torta asignada";
@@ -201,7 +200,7 @@
     const i = item || base || {}, partes = [], lee = {};
     const nombre = h("input", { value: i.nombre || "", required: true, maxlength: 120 });
     const [pregunta, ejemplo] = { moldes: ["Tamaño", "Por ejemplo: 20x30."], tipos: ["Nombre de la torta", "Por ejemplo: Bizcocho."],
-      opciones: { sabor: ["Nombre del sabor", "Escribe la combinación completa. Por ejemplo: Manjar, Piña, Crema."], relleno: ["Nombre del relleno"], extra: ["Nombre del extra", "Por ejemplo: Doble manjar."] }[i.grupo] }[ent] || ["Nombre"];
+      opciones: { sabor: ["Nombre del sabor", "Escribe la combinación completa. Por ejemplo: Manjar, Piña, Crema."], extra: ["Nombre del extra", "Por ejemplo: Doble manjar."] }[i.grupo] }[ent] || ["Nombre"];
     partes.push(campo(pregunta, nombre, ejemplo));
     lee.nombre = () => nombre.value;
     const lista = (clave, texto, opciones) => { const s = elegir(opciones, i[clave]); partes.push(campo(texto, s)); lee[clave] = () => s.value; return s; };
@@ -243,7 +242,7 @@
       precios = { leer: () => (modo.value === "unico" ? unico : molde).leer() };
     }
     const nota = { zonas: "Vacío: el despacho sale \"a convenir\". $0: despacho gratis.", disenos: "Pon 0 si el diseño va incluido en el precio.",
-      tipos: "Incluye el sabor y el relleno. Deja vacío el tamaño que no vendas.", opciones: precios && "Deja vacío el tamaño en que no lo ofrezcas." }[ent];
+      tipos: "Incluye el sabor. Deja vacío el tamaño que no vendas.", opciones: precios && "Deja vacío el tamaño en que no lo ofrezcas." }[ent];
     if (nota) partes.push(h("p", { class: "suave" }, nota));
     if (ent === "zonas") { const c = selectorComunas(i); partes.push(c.nodo); lee.comunas = c.leer; }
 
@@ -545,7 +544,7 @@
         c("whatsapp", "WhatsApp que recibe los pedidos", { type: "tel" }, "Celular chileno, por ejemplo +56 9 y ocho números."), c("instagram", "Usuario de Instagram", { autocapitalize: "none" })], "logoFotoId"),
       formulario("Datos bancarios y abono", a.banco || "Sin completar", [c("banco", "Banco"), c("tipoCuenta", "Tipo de cuenta"), c("numeroCuenta", "Número de cuenta", entero), c("rut", "RUT"), c("titular", "Titular"), c("correo", "Correo", { type: "email" }), c("abonoPct", "Abono (% del total)", entero)]),
       seccion("Zonas de despacho", "zonas", "Agregar zona", [{ items: D.zonas, nuevo: {} }]),
-      formulario("Armado de torta", "El cliente elige " + (a.maxSabores || 1) + (a.maxSabores > 1 ? " sabores" : " sabor") + " y hasta " + (a.maxRellenos || 1) + (a.maxRellenos > 1 ? " rellenos" : " relleno"), [c("maxSabores", "Cuántos sabores puede elegir por torta", entero, "Vacío: uno."), c("maxRellenos", "Cuántos rellenos puede elegir por torta", entero, "Vacío: uno.")]),
+      formulario("Armado de torta", "El cliente elige " + (a.maxSabores || 1) + (a.maxSabores > 1 ? " sabores" : " sabor"), [c("maxSabores", "Cuántos sabores puede elegir por torta", entero, "Vacío: uno.")]),
       formulario("Fechas de entrega", a.diasMinimos === "" ? "Sin completar" : a.diasMinimos + " días de anticipación", [c("diasMinimos", "Días mínimos de anticipación", entero), c("maxPedidosDia", "Máximo de pedidos por día (opcional)", entero, "Vacío: sin límite."), c("fechasBloqueadas", "", "fechas")]),
       formulario("Cotización y temporada", a.vigenciaDias === "" ? "Sin completar" : "Vigencia de " + a.vigenciaDias + " días", [c("vigenciaDias", "Vigencia de la cotización (días)", entero), c("condiciones", "Condiciones", "largo"), c("temporadaNombre", "Nombre de la temporada", {}, "Título que verá el cliente cuando esté encendida.")]));
   }

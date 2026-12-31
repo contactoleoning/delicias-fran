@@ -25,8 +25,8 @@ function calcularPedido(cat, pedido, hoy) {
         if (precio(tipo, molde.id) === null) error('tipo', tipo.nombre + ' no se ofrece en ese tamaño.');
         else linea('torta', 'Torta ' + tipo.nombre + ', ' + molde.nombre + (molde.personas ? ' (' + molde.personas + ' personas)' : ''), precio(tipo, molde.id));
       }
-      var cuenta = { sabor: 0, relleno: 0, extra: 0 }, vistas = {};
-      var nombres = { sabor: 'Sabor', relleno: 'Relleno', extra: 'Extra' };
+      var cuenta = { sabor: 0, extra: 0 }, vistas = {};
+      var nombres = { sabor: 'Sabor', extra: 'Extra' };
       elegidas.forEach(function (id) {
         if (vistas['_' + id]) return;
         vistas['_' + id] = true;
@@ -37,10 +37,9 @@ function calcularPedido(cat, pedido, hoy) {
         cuenta[o.grupo]++;
         linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
       });
-      // Van incluidos en el precio de la torta: sin un máximo configurado, se elige uno.
-      [['sabor', cat.ajustes.maxSabores || 1, 'sabores'], ['relleno', cat.ajustes.maxRellenos || 1, 'rellenos']].forEach(function (m) {
-        if (cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
-      });
+      // El sabor va incluido en el precio de la torta: sin un máximo configurado, se elige uno.
+      var maximo = cat.ajustes.maxSabores || 1;
+      if (cuenta.sabor > maximo) error('sabor', 'Puedes elegir hasta ' + maximo + (maximo === 1 ? ' sabor.' : ' sabores.'));
       if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null && (!tipo || ofreceEn(o, tipo.id)); })) {
         error('sabor', 'Elige el sabor de la torta.');
       }

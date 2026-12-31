@@ -24,7 +24,7 @@ var ENTIDADES = {
   moldes: { hoja: 'Moldes', campos: { personas: 'corto' }, variantes: null },
   opciones: {
     hoja: 'SaboresRellenosExtras',
-    campos: { grupo: ['sabor', 'relleno', 'extra'], tipos: 'tipos' }, // tipos: tortas en que se ofrece; vacío = todas
+    campos: { grupo: ['sabor', 'extra'], tipos: 'tipos' }, // tipos: tortas en que se ofrece; vacío = todas
     variantes: 'moldes', cero: true
   },
   caja: {
@@ -60,7 +60,6 @@ var AJUSTES = {
   titular: { tipo: 'corto', inicial: '' },
   correo: { tipo: 'correo', inicial: '' },
   maxSabores: { tipo: 'numero', min: 1, max: 20, inicial: '' },
-  maxRellenos: { tipo: 'numero', min: 1, max: 20, inicial: '' },
   abonoPct: { tipo: 'numero', min: 1, max: 100, inicial: '' },
   diasMinimos: { tipo: 'numero', min: 0, max: 365, inicial: '' },
   maxPedidosDia: { tipo: 'numero', min: 1, max: 1000, inicial: '' },
@@ -70,7 +69,7 @@ var AJUSTES = {
 };
 // Lo único de Ajustes que puede ver un visitante. Los datos bancarios no van aquí.
 var AJUSTES_PUBLICOS = ['negocioNombre', 'negocioBajada', 'negocioUbicacion', 'instagram', 'whatsapp',
-  'temporadaActiva', 'temporadaNombre', 'disenoEspecialActivo', 'maxSabores', 'maxRellenos', 'abonoPct', 'diasMinimos', 'fechasBloqueadas', 'condiciones'];
+  'temporadaActiva', 'temporadaNombre', 'disenoEspecialActivo', 'maxSabores', 'abonoPct', 'diasMinimos', 'fechasBloqueadas', 'condiciones'];
 
 // Propuesta inicial, ordenada por cercanía a Peñalolén. Se edita desde el administrador.
 var ZONAS_INICIALES = [
@@ -374,7 +373,7 @@ function leerTodo_() {
     t[e] = leerItems_(e);
     if (ENTIDADES[e].variantes) t[e].forEach(function (i) { i.precios = precios[i.id] || {}; });
   });
-  // Sabores y rellenos no llevan valor: se ofrecen en todos los moldes, incluidos en el precio de la torta.
+  // Los sabores no llevan valor: se ofrecen en todos los moldes, incluidos en el precio de la torta.
   t.opciones.filter(incluido_).forEach(function (o) {
     o.precios = {};
     t.moldes.forEach(function (m) { o.precios[m.id] = { valor: 0, actualizado: '' }; });
@@ -382,7 +381,7 @@ function leerTodo_() {
   return t;
 }
 
-function incluido_(i) { return i.grupo === 'sabor' || i.grupo === 'relleno'; }
+function incluido_(i) { return i.grupo === 'sabor'; }
 
 function leerItems_(entidad) {
   var campos = ENTIDADES[entidad].campos;
@@ -397,6 +396,8 @@ function leerItems_(entidad) {
       else if (campos[c] === 'lista' || campos[c] === 'tipos') i[c] = String(v).split(',').map(recortar_).filter(String);
       else i[c] = String(v);
     });
+    // Los rellenos ya no existen: los que se habían creado pasan a extras, ocultos hasta que tengan precio.
+    if (i.grupo === 'relleno') { i.grupo = 'extra'; i.tipos = []; }
     return i;
   }).sort(function (a, b) { return a.orden - b.orden; });
 }
@@ -650,8 +651,8 @@ function calcularPedido(cat, pedido, hoy) {
         if (precio(tipo, molde.id) === null) error('tipo', tipo.nombre + ' no se ofrece en ese tamaño.');
         else linea('torta', 'Torta ' + tipo.nombre + ', ' + molde.nombre + (molde.personas ? ' (' + molde.personas + ' personas)' : ''), precio(tipo, molde.id));
       }
-      var cuenta = { sabor: 0, relleno: 0, extra: 0 }, vistas = {};
-      var nombres = { sabor: 'Sabor', relleno: 'Relleno', extra: 'Extra' };
+      var cuenta = { sabor: 0, extra: 0 }, vistas = {};
+      var nombres = { sabor: 'Sabor', extra: 'Extra' };
       elegidas.forEach(function (id) {
         if (vistas['_' + id]) return;
         vistas['_' + id] = true;
@@ -662,10 +663,9 @@ function calcularPedido(cat, pedido, hoy) {
         cuenta[o.grupo]++;
         linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
       });
-      // Van incluidos en el precio de la torta: sin un máximo configurado, se elige uno.
-      [['sabor', cat.ajustes.maxSabores || 1, 'sabores'], ['relleno', cat.ajustes.maxRellenos || 1, 'rellenos']].forEach(function (m) {
-        if (cuenta[m[0]] > m[1]) error(m[0], 'Puedes elegir hasta ' + m[1] + ' ' + (m[1] === 1 ? m[0] : m[2]) + '.');
-      });
+      // El sabor va incluido en el precio de la torta: sin un máximo configurado, se elige uno.
+      var maximo = cat.ajustes.maxSabores || 1;
+      if (cuenta.sabor > maximo) error('sabor', 'Puedes elegir hasta ' + maximo + (maximo === 1 ? ' sabor.' : ' sabores.'));
       if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null && (!tipo || ofreceEn(o, tipo.id)); })) {
         error('sabor', 'Elige el sabor de la torta.');
       }

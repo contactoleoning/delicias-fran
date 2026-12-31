@@ -55,7 +55,8 @@ es('tipo repetido', guardar('tipos', { nombre: 'merengue' }).ok, false);
 // Sabores: $0 permitido; mismo nombre en otro grupo permitido
 var sab = guardar('opciones', { nombre: 'Prueba', grupo: 'sabor', precios: { [m1]: 0 } }).id;
 es('sabor incluido en todos los tamaños', publico().opciones[0].precios, { [m1]: 0, [m2]: 0 });
-es('otro grupo', guardar('opciones', { nombre: 'Prueba', grupo: 'relleno' }).ok, true);
+es('otro grupo', guardar('opciones', { nombre: 'Prueba', grupo: 'extra' }).ok, true);
+es('relleno ya no existe', guardar('opciones', { nombre: 'R', grupo: 'relleno' }).ok, false);
 es('grupo inválido', guardar('opciones', { nombre: 'X', grupo: 'nada' }).ok, false);
 
 // Disponible, ocultar, ordenar
@@ -116,25 +117,24 @@ token = api('entrar', { usuario: 'fran', clave: clave + '1' }).token;
 var A = guardar('moldes', { nombre: 'A', personas: '10' }).id, B = guardar('moldes', { nombre: 'B', personas: '20' }).id;
 var T = guardar('tipos', { nombre: 'T', precios: { [A]: 10000, [B]: 18000 } }).id, T2 = guardar('tipos', { nombre: 'T2', precios: { [A]: 9000 } }).id;
 var op = (nombre, grupo, a, b) => guardar('opciones', { nombre, grupo, precios: { [A]: a, [B]: b } }).id;
-var S1 = op('S1', 'sabor', 0, 500), S2 = op('S2', 'sabor', 100, 200), R1 = op('R1', 'relleno', 1000, 1500), X1 = op('X1', 'extra', 300, null);
+var S1 = op('S1', 'sabor', 0, 500), S2 = op('S2', 'sabor', 100, 200), X1 = op('X1', 'extra', 300, null);
 var DU = guardar('disenos', { nombre: 'DU', nivel: 'basico', modoPrecio: 'unico', precios: { unico: 5000 } }).id, DM = guardar('disenos', { nombre: 'DM', nivel: 'medio', modoPrecio: 'molde', precios: { [A]: 7000, [B]: 8000 } }).id;
 var C = guardar('caja', { nombre: 'C', tipo: 'galleta', precios: { unidad: 500, docena: 5000 } }).id;
 api('marcar', { entidad: 'categorias', id: cat, campo: 'oculto', valor: false });
 var P = guardar('productos', { nombre: 'P', categoriaId: cat, precios: { unico: 2500 } }).id;
 api('guardarAjustes', { valores: { abonoPct: 50, diasMinimos: 3, fechasBloqueadas: '2030-01-05', maxSabores: 1, disenoEspecialActivo: false } });
 var F = '2030-01-10', coti = pedido => calcularPedido(publico(), pedido, hoy_());
-var torta = x => Object.assign({ moldeId: A, tipoId: T, opciones: [S1, R1, X1], disenoId: DU }, x);
+var torta = x => Object.assign({ moldeId: A, tipoId: T, opciones: [S1, X1], disenoId: DU }, x);
 var campos = c => c.errores.map(e => e.campo);
 var c1 = coti({ torta: torta(), caja: [{ id: C, variante: 'docena', cantidad: 2 }, { id: C, variante: 'unidad', cantidad: 3 }], productos: [{ id: P, cantidad: 2 }], entrega: { modo: 'despacho', comuna: 'Macul' }, fecha: F });
-es('total completo', [c1.total, c1.abono, c1.saldo, c1.errores, c1.lineas.length], [10000 + 300 + 5000 + 10000 + 1500 + 5000 + 3000, 17400, 17400, [], 9]);
-var c2 = coti({ torta: torta({ moldeId: B, opciones: [S1, R1], disenoId: DM }), entrega: { modo: 'retiro' }, fecha: F });
+es('total completo', [c1.total, c1.abono, c1.saldo, c1.errores, c1.lineas.length], [10000 + 300 + 5000 + 10000 + 1500 + 5000 + 3000, 17400, 17400, [], 8]);
+var c2 = coti({ torta: torta({ moldeId: B, opciones: [S1], disenoId: DM }), entrega: { modo: 'retiro' }, fecha: F });
 es('cambia el molde y recalcula', [c2.total, c2.errores], [18000 + 8000, []]);
 es('opción sin precio en ese molde', campos(coti({ torta: torta({ moldeId: B }), fecha: F })), ['extra']);
 es('tipo sin precio en ese molde', campos(coti({ torta: torta({ moldeId: B, tipoId: T2, opciones: [S1] }), fecha: F })), ['tipo']);
 es('máximo de sabores', campos(coti({ torta: torta({ opciones: [S1, S2] }), fecha: F })), ['sabor']);
 es('extra repetido se cobra una vez', coti({ torta: torta({ opciones: [S1, X1, X1] }), fecha: F }).total, 15300);
-es('sabores y rellenos nunca suman, aunque manden un precio', [de('opciones', S2).precios[B].valor, ESTADO.hojas.Precios.some(f => [S1, S2, R1].includes(f[0]))], [0, false]);
-es('sin máximo configurado se elige un relleno', campos(coti({ torta: torta({ opciones: [S1, R1, op('R2', 'relleno')] }), fecha: F })), ['relleno']);
+es('los sabores nunca suman, aunque manden un precio', [de('opciones', S2).precios[B].valor, ESTADO.hojas.Precios.some(f => [S1, S2].includes(f[0]))], [0, false]);
 es('extra sin precio no se muestra', [guardar('opciones', { nombre: 'X0', grupo: 'extra' }).ok, publico().opciones.some(o => o.nombre === 'X0')], [true, false]);
 es('sabor obligatorio', campos(coti({ torta: torta({ opciones: [] }), fecha: F })), ['sabor']);
 es('torta incompleta', campos(coti({ torta: { tipoId: T }, fecha: F })), ['molde']);
@@ -266,4 +266,11 @@ var cT = hs[0].indexOf('tipos'); ESTADO.hojas.SaboresRellenosExtras = hs.map(f =
 api('estado'); es('hoja antigua se lee completa', [D.opciones.length, D.opciones.every(o => o.tipos.length === 0)], [hs.filter((f, k) => k && f[0]).length, true]);
 guardar('opciones', Object.assign({}, de('opciones', SB), { tipos: [T2] })); es('hoja antigua se actualiza sin perder nada', [de('opciones', SB).tipos, D.opciones.map(o => o.nombre).includes('S2'), ESTADO.hojas.SaboresRellenosExtras[0].includes('tipos')], [[T2], true, true]);
 api('eliminar', { entidad: 'tipos', id: T2 }); es('si se elimina su torta, no pasa a todas', [de('opciones', SB).tipos, de('opciones', SB).motivoOculto !== '', con(T, SB)], [[T2], true, ['opciones', 'sabor']]);
+
+// ---------- Rellenos creados antes ----------
+var hr = ESTADO.hojas.SaboresRellenosExtras, nr = hr.length;
+hr.push(hr[0].map(c => ({ id: 'viejo1', nombre: 'Relleno viejo', orden: 99, oculto: false, noDisponible: false, grupo: 'relleno', tipos: T })[c])); onEdit(); api('estado');
+es('relleno viejo pasa a extra, oculto y sin perderse', [de('opciones', 'viejo1').grupo, de('opciones', 'viejo1').motivoOculto, publico().opciones.some(o => o.id === 'viejo1')], ['extra', 'Sin precio', false]);
+guardar('opciones', Object.assign({}, de('opciones', 'viejo1'), { precios: { [A]: 700 } }));
+es('con precio se cobra', coti({ torta: { moldeId: A, tipoId: T, opciones: [S1, 'viejo1'] }, fecha: F }).lineas.map(l => l.monto), [10000, 0, 700, 0]);
 print(ok + ' pruebas bien, ' + mal + ' con falla');

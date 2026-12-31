@@ -188,7 +188,6 @@
           })))), falta("tipo")),
         !t.tipoId && h("p", { class: "suave" }, "Elige el tipo de torta para ver sus sabores."),
         t.tipoId && grupo("sabor", "Sabor", a.maxSabores || 1, "un sabor"),
-        t.tipoId && grupo("relleno", "Relleno", a.maxRellenos || 1, "un relleno"),
         grupo("extra", "Extras", 0, "", "los que quieras"),
         verDisenos(falta)
       ]
@@ -256,7 +255,7 @@
     const minima = window.fechaMinima(C, hoy());
     const opcionComuna = (valor, t) => { const o = h("option", { value: valor }, t); o.selected = e.comuna === valor; return o; };
     const otra = h("input", { id: "otra", value: e.otra, maxlength: 60, onchange: () => cambiar(() => { e.otra = otra.value.trim(); }) });
-    const conError = ["molde", "tipo", "sabor", "relleno", "extra", "opciones", "diseno"], tortaMal = k.errores.some(x => conError.includes(x.campo));
+    const conError = ["molde", "tipo", "sabor", "extra", "opciones", "diseno"], tortaMal = k.errores.some(x => conError.includes(x.campo));
 
     return [
       h("section", { class: "bloque" }, h("h1", {}, "Tu pedido"),
