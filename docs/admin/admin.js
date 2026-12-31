@@ -166,7 +166,7 @@
   }
 
   function fila(ent, i, n, grupo) {
-    const conFoto = ["productos", "caja", "disenos"].includes(ent), pausa = !["categorias", "zonas"].includes(ent);
+    const conFoto = ["tipos", "productos", "caja", "disenos"].includes(ent), pausa = !["categorias", "zonas"].includes(ent);
     const mover = paso => ev => {
       const ids = grupo.map(x => x.id);
       [ids[n], ids[n + paso]] = [ids[n + paso], ids[n]];
@@ -222,7 +222,7 @@
     if (["productos", "tipos", "caja"].includes(ent)) { const t = h("textarea", { value: i.descripcion || "", maxlength: 3000 }); partes.push(campo("Descripción (opcional)", t)); lee.descripcion = () => t.value; }
 
     let foto = null;
-    if (["productos", "caja", "disenos"].includes(ent)) { foto = selectorFoto(i.fotoId, i.fotoUrl); partes.push(foto.nodo); }
+    if (["tipos", "productos", "caja", "disenos"].includes(ent)) { foto = selectorFoto(i.fotoId, i.fotoUrl); partes.push(foto.nodo); }
 
     let precios = null;
     const moldes = D.moldes.map(m => m.id);
@@ -329,20 +329,22 @@
 
   /* ---------- Fotos ---------- */
   function selectorFoto(id, url, titulo) {
-    let archivo = null, actual = id || "";
+    let archivo = null, actual = id || "", preparando = Promise.resolve();
     const marco = h("div", {}), quitar = h("button", { type: "button", onclick: ev => { archivo = null; actual = ""; ver(""); ev.currentTarget.dispatchEvent(new Event("input", { bubbles: true })); } }, "Quitar");
     const ver = u => { marco.replaceChildren(u ? h("img", { src: u, alt: "Foto elegida" }) : h("span", { class: "sin-foto" }, "Sin foto")); quitar.hidden = !u; };
     ver(url);
     const texto = titulo || "Foto";
-    const entrada = h("input", { type: "file", accept: "image/*", "aria-label": "Elegir " + texto.toLowerCase(), onchange: async () => {
+    const entrada = h("input", { type: "file", accept: "image/*", "aria-label": "Elegir " + texto.toLowerCase(), onchange: () => {
       const f = entrada.files[0]; entrada.value = "";
       if (!f) return;
-      try { archivo = await achicar(f); ver(URL.createObjectURL(archivo)); }
-      catch (e) { avisar("No se pudo leer esa imagen. Prueba con una foto JPG o PNG.", true); }
+      preparando = achicar(f).then(a => { archivo = a; ver(URL.createObjectURL(a)); return ""; }, () => "No se pudo leer esa imagen. Prueba con una foto JPG o PNG.");
+      preparando.then(problema => { if (problema) avisar(problema, true); });
     } });
     return {
       nodo: h("fieldset", {}, h("legend", {}, texto), h("div", { class: "foto" }, marco, h("div", {}, h("span", { class: "archivo" }, "Elegir foto", entrada), quitar))),
       subir: async () => {
+        const problema = await preparando; // si se guarda muy rápido, se espera a que la foto esté lista
+        if (problema) { preparando = Promise.resolve(); throw new Error(problema); }
         if (archivo) {
           const base64 = await enBase64(archivo);
           actual = (await api("subirFoto", { base64 })).fotoId;

@@ -2,3 +2,4 @@ dev/usuario-de-prueba.json
 .DS_Store
 __pycache__/
 .claude/
+docs/_tmp/

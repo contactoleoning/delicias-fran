@@ -29,18 +29,21 @@
     C = c; leido = Date.now();
     document.title = (c.ajustes.negocioNombre || "Pedidos") + " | Pedidos";
     const quitados = limpiar();
-    if (cambio && quitados.length) avisar("Ya no se ofrece: " + quitados.join(", ") + ". Lo quitamos de tu pedido.", true);
+    if (cambio && quitados.length) avisar("Ya no se ofrece: " + [...new Set(quitados)].join(", ") + ". Lo quitamos de tu pedido.", true);
     else if (cambio && antes !== null && antes !== calculo().total) avisar("La tienda actualizó sus precios. Revisa el total.", true);
     return cambio;
   }
   const porId = (lista, id) => lista.find(x => x.id === id);
   const tiene = (item, v) => !!item && Object.prototype.hasOwnProperty.call(item.precios, v);
+  /** Copia ordenada de menor a mayor precio. Si empatan, queda el orden del administrador. */
+  const porPrecio = (lista, valor) => lista.map(x => [x, valor(x)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  const menor = precios => Math.min(...Object.values(precios));
   const precioDiseno = d => { const v = d.modoPrecio === "molde" ? P.torta.moldeId : "unico"; return tiene(d, v) ? d.precios[v] : null; };
 
   /** Quita del pedido lo que no existe, está pausado o no se ofrece en el molde elegido. Devuelve los nombres. */
   function limpiar() {
     const t = P.torta, fuera = [], vale = i => i && !i.noDisponible;
-    const nombre = i => fuera.push(i ? i.nombre : "un producto");
+    const nombre = i => fuera.push(i ? i.nombre : "algo que habías elegido");
     if (t.moldeId && !vale(porId(C.moldes, t.moldeId))) { nombre(porId(C.moldes, t.moldeId)); t.moldeId = ""; }
     if (t.tipoId) { const i = porId(C.tipos, t.tipoId); if (!vale(i) || (t.moldeId && !tiene(i, t.moldeId))) { nombre(i); t.tipoId = ""; } }
     t.opciones = t.opciones.filter(id => { const i = porId(C.opciones, id); if (vale(i) && (!t.moldeId || tiene(i, t.moldeId)) && (!t.tipoId || window.ofreceEn(i, t.tipoId))) return true; nombre(i); return false; });
@@ -131,11 +134,11 @@
       imagen(p), h("h3", {}, p.nombre), p.descripcion && h("p", { class: "suave" }, p.descripcion),
       h("p", { class: "precio-grande num" }, pesos(p.precios.unico)),
       p.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible")) : contador("p-" + p.id, p.nombre, P.productos[p.id], ponerEn(P.productos, p.id)));
-    const temporada = C.productos.filter(p => p.temporada);
+    const productos = porPrecio(C.productos, p => p.precios.unico), temporada = productos.filter(p => p.temporada);
     return [
       temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(tarjeta))),
       C.categorias.map(c => {
-        const items = C.productos.filter(p => p.categoriaId === c.id && !p.temporada);
+        const items = productos.filter(p => p.categoriaId === c.id && !p.temporada);
         return items.length > 0 && h("section", { class: "bloque" }, h("h2", {}, c.nombre), h("div", { class: "rejilla" }, items.map(tarjeta)));
       })
     ];
@@ -155,10 +158,17 @@
       const fuera = limpiar();
       if (fuera.length) avisar("En este tamaño no se ofrece: " + fuera.join(", ") + ".", true);
     });
-    const desde = m => { const v = C.tipos.filter(x => tiene(x, m.id) && !x.noDisponible).map(x => x.precios[m.id]); return v.length ? "desde " + pesos(Math.min(...v)) : null; };
+    const minimo = m => Math.min(...C.tipos.filter(x => tiene(x, m.id) && !x.noDisponible).map(x => x.precios[m.id])); // Infinity si no hay
+    const desde = m => isFinite(minimo(m)) ? "desde " + pesos(minimo(m)) : null;
+    const tortas = molde ? porPrecio(C.tipos.filter(x => tiene(x, molde.id)), x => x.precios[molde.id]) : [];
+    const elegirTorta = x => cambiar(() => {
+      t.tipoId = x.id;
+      const fuera = limpiar();
+      if (fuera.length) avisar("En " + x.nombre + " no se ofrece: " + fuera.join(", ") + ". Elige otro.", true);
+    });
 
     const grupo = (clave, titulo, max, uno, varios) => {
-      const items = C.opciones.filter(o => o.grupo === clave && tiene(o, t.moldeId) && window.ofreceEn(o, t.tipoId));
+      const items = porPrecio(C.opciones.filter(o => o.grupo === clave && tiene(o, t.moldeId) && window.ofreceEn(o, t.tipoId)), o => o.precios[t.moldeId]);
       if (!items.length) return null;
       const elegidas = t.opciones.filter(id => items.some(i => i.id === id));
       const incluido = clave !== "extra";
@@ -177,15 +187,17 @@
       h("div", { class: "titulo-fila" }, h("h1", {}, "Arma tu torta"),
         (t.moldeId || t.tipoId) && h("button", { id: "quitar-torta", onclick: () => { fotoEspecial = null; cambiar(() => { P.torta = nuevo().torta; }); } }, "Quitar torta")),
       h("fieldset", { id: "paso-molde" }, h("legend", {}, "Tamaño"),
-        h("div", { class: "opciones" }, C.moldes.map(m => fila("radio", "molde", m, t.moldeId === m.id, desde(m), m.personas && "Rinde para " + m.personas + " personas", () => elegirMolde(m)))), falta("molde")),
+        h("div", { class: "opciones" }, porPrecio(C.moldes, m => Math.min(minimo(m), 1e9)).map(m => fila("radio", "molde", m, t.moldeId === m.id, desde(m), m.personas && "Rinde para " + m.personas + " personas", () => elegirMolde(m)))), falta("molde")),
       !molde && h("p", { class: "suave" }, "Elige el tamaño para ver los tipos, sabores y diseños con su precio."),
       molde && [
         h("fieldset", { id: "paso-tipo" }, h("legend", {}, "Tipo de torta"),
-          h("div", { class: "opciones" }, C.tipos.filter(x => tiene(x, molde.id)).map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => cambiar(() => {
-            t.tipoId = x.id;
-            const fuera = limpiar();
-            if (fuera.length) avisar("En " + x.nombre + " no se ofrece: " + fuera.join(", ") + ". Elige otro.", true);
-          })))), falta("tipo")),
+          // Con fotos se eligen como tarjetas; mientras ninguna tenga foto, como lista.
+          tortas.some(x => x.fotoUrl)
+            ? h("div", { class: "rejilla tortas" }, tortas.map(x => h("label", { class: "diseno" },
+              imagen(x, "Torta " + x.nombre),
+              h("input", { type: "radio", name: "tipo", id: "tipo-" + x.id, checked: t.tipoId === x.id, disabled: x.noDisponible, onchange: () => elegirTorta(x) }),
+              h("span", {}, h("b", {}, x.nombre), x.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : h("span", { class: "num" }, pesos(x.precios[molde.id])), x.descripcion && h("span", { class: "suave bloque-texto" }, x.descripcion)))))
+            : h("div", { class: "opciones" }, tortas.map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => elegirTorta(x)))), falta("tipo")),
         !t.tipoId && h("p", { class: "suave" }, "Elige el tipo de torta para ver sus sabores."),
         t.tipoId && grupo("sabor", "Sabor", a.maxSabores || 1, "un sabor"),
         grupo("extra", "Extras", 0, "", "los que quieras"),
@@ -195,7 +207,7 @@
   }
 
   function verDisenos(falta) {
-    const t = P.torta, sirven = C.disenos.filter(d => precioDiseno(d) !== null);
+    const t = P.torta, sirven = porPrecio(C.disenos.filter(d => precioDiseno(d) !== null), precioDiseno);
     const niveles = Object.keys(NIVELES).filter(n => sirven.some(d => d.nivel === n));
     const especial = C.ajustes.disenoEspecialActivo;
     if (!niveles.length && !especial) return null;
@@ -228,7 +240,7 @@
   function verCaja() {
     return [h("div", { class: "bloque" }, h("h1", {}, "Arma tu caja"), h("p", { class: "suave" }, "Combina lo que quieras. El total se suma solo.")),
       Object.keys(TIPOS_CAJA).map(tipo => {
-        const items = C.caja.filter(i => i.tipo === tipo);
+        const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
         return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
           i.fotoUrl && h("img", { src: i.fotoUrl, alt: i.nombre, loading: "lazy" }),
           h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),

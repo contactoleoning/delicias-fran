@@ -20,7 +20,7 @@ var ENTIDADES = {
     campos: { categoriaId: 'categoria', descripcion: 'texto', fotoId: 'foto', temporada: 'si' },
     variantes: ['unico'], cero: false
   },
-  tipos: { hoja: 'TiposTorta', campos: { descripcion: 'texto' }, variantes: 'moldes', cero: false },
+  tipos: { hoja: 'TiposTorta', campos: { descripcion: 'texto', fotoId: 'foto' }, variantes: 'moldes', cero: false },
   moldes: { hoja: 'Moldes', campos: { personas: 'corto' }, variantes: null },
   opciones: {
     hoja: 'SaboresRellenosExtras',

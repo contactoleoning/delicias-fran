@@ -273,4 +273,10 @@ hr.push(hr[0].map(c => ({ id: 'viejo1', nombre: 'Relleno viejo', orden: 99, ocul
 es('relleno viejo pasa a extra, oculto y sin perderse', [de('opciones', 'viejo1').grupo, de('opciones', 'viejo1').motivoOculto, publico().opciones.some(o => o.id === 'viejo1')], ['extra', 'Sin precio', false]);
 guardar('opciones', Object.assign({}, de('opciones', 'viejo1'), { precios: { [A]: 700 } }));
 es('con precio se cobra', coti({ torta: { moldeId: A, tipoId: T, opciones: [S1, 'viejo1'] }, fecha: F }).lineas.map(l => l.monto), [10000, 0, 700, 0]);
+
+// ---------- Foto por torta ----------
+var ft = api('subirFoto', { base64: jpg }).fotoId; guardar('tipos', Object.assign({}, de('tipos', T), { fotoId: ft, precios: { [A]: 10000 } }));
+es('la torta muestra su foto', [publico().tipos.find(x => x.id === T).fotoUrl.includes(ft), 'fotoId' in publico().tipos.find(x => x.id === T)], [true, false]);
+var ht = ESTADO.hojas.TiposTorta, cF = ht[0].indexOf('fotoId'); ESTADO.hojas.TiposTorta = ht.map(f => f.filter((x, k) => k !== cF)); onEdit(); api('estado');
+es('hoja anterior de tortas se lee igual', [de('tipos', T).nombre, de('tipos', T).fotoId, de('tipos', T).precios[A].valor], ['T', '', 10000]);
 print(ok + ' pruebas bien, ' + mal + ' con falla');
