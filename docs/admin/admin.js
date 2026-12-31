@@ -125,7 +125,7 @@
       seccion("Galletas, alfajores y cuchuflí", "caja", "Agregar", porCampo("caja", "tipo", TIPOS_CAJA)),
       seccion("Categorías", "categorias", "Agregar categoría", [{ items: D.categorias, nuevo: {} }]),
       seccion("Productos del catálogo", "productos", "Agregar producto", D.categorias.map(c => ({ titulo: c.nombre, items: D.productos.filter(p => p.categoriaId === c.id), nuevo: { categoriaId: c.id } })),
-        "En el catálogo se ven sin precio. El precio aparece en la sección de tortas si la categoría lleva la palabra Torta; si no, en la de dulces."));
+        "Todos se ven en el catálogo, tengan precio o no. Si les pones precio, además se pueden comprar: en la sección de tortas si la categoría lleva la palabra Torta; si no, en la de dulces."));
   }
 
   function interruptor(titulo, texto, clave) {
@@ -177,7 +177,7 @@
       hacer(ev.currentTarget, () => api("ordenar", { entidad: ent, ids }));
     };
     const estado = i.motivoOculto ? h("span", { class: "chip" }, i.motivoOculto)
-      : i.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : h("span", { class: "chip ve" }, "A la vista");
+      : i.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : h("span", { class: "chip ve" }, ent === "productos" && !Object.keys(i.precios || {}).length ? "A la vista, sin venta" : "A la vista");
     return h("li", { class: "fila" },
       h("div", { class: "datos" },
         conFoto && (i.fotoUrl ? h("img", { src: i.fotoUrl, alt: "", loading: "lazy" }) : h("span", { class: "sin-foto" }, "Sin foto")),

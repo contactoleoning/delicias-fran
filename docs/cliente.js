@@ -62,7 +62,7 @@
     if (t.mezcla && medida) ingredientes.slice(window.reglaMezcla(C, medida).maximo).forEach(id => { nombre(porId(C.opciones, id)); t.opciones = t.opciones.filter(x => x !== id); });
     if (t.disenoId === "especial") { if (!C.ajustes.disenoEspecialActivo) { fuera.push("el diseño especial"); t.disenoId = ""; } }
     else if (t.disenoId) { const i = porId(C.disenos, t.disenoId); if (!vale(i) || (t.moldeId && precioDiseno(i) === null)) { nombre(i); t.disenoId = ""; } }
-    for (const id in P.productos) if (!vale(porId(C.productos, id))) { nombre(porId(C.productos, id)); delete P.productos[id]; }
+    for (const id in P.productos) if (!vale(porId(C.productos, id)) || !tiene(porId(C.productos, id), "unico")) { nombre(porId(C.productos, id)); delete P.productos[id]; }
     for (const k in P.caja) { const [id, v] = k.split("|"), i = porId(C.caja, id); if (!vale(i) || !tiene(i, v)) { nombre(i); delete P.caja[k]; } }
     const e = P.entrega;
     if (e.comuna && e.comuna !== OTRA && !comunas().some(c => c.nombre === e.comuna)) e.comuna = "";
@@ -180,21 +180,32 @@
   // El catálogo es una vitrina: no lleva precios ni botones de compra. Cada categoría se compra en su sección:
   // las que dicen "torta" en el nombre, en la de tortas; el resto, en la de dulces.
   const seccionDe = c => /torta/i.test(c.nombre) ? "torta" : "caja";
-  const productosDe = seccion => porPrecio(C.productos.filter(p => { const c = porId(C.categorias, p.categoriaId); return c && seccionDe(c) === seccion; }), p => p.precios.unico);
+  const productosDe = seccion => porPrecio(C.productos.filter(p => { const c = porId(C.categorias, p.categoriaId); return c && tiene(p, "unico") && seccionDe(c) === seccion; }), p => p.precios.unico);
   const ficha = (p, ...resto) => h("article", { class: "producto" + (p.noDisponible ? " pausado" : "") },
     imagen(p), h("h3", {}, p.nombre), p.descripcion && h("p", { class: "suave" }, p.descripcion), ...resto,
     p.noDisponible && h("span", {}, h("span", { class: "chip pausa" }, "No disponible")));
   const enVenta = p => ficha(p, h("p", { class: "precio-grande num" }, pesos(p.precios.unico)),
     !p.noDisponible && contador("p-" + p.id, p.nombre, P.productos[p.id], ponerEn(P.productos, p.id)));
 
+  /** Dónde están los precios de una categoría: [sección, parte]. Nada si todavía no hay ninguno. */
+  function preciosDe(c, items) {
+    const seccion = seccionDe(c);
+    if (items.some(p => tiene(p, "unico"))) return [seccion, "venta-" + c.id];
+    if (seccion === "torta") return C.moldes.length ? ["torta", "armar"] : null;
+    const tipo = [["cuchufli", /cuchufl/i], ["alfajor", /alfajor/i], ["galleta", /galleta/i]].find(([t, r]) => r.test(c.nombre) && C.caja.some(i => i.tipo === t));
+    return tipo ? ["caja", "tipo-" + tipo[0]] : null;
+  }
+
+  // En el orden que se le da en el administrador, con o sin precio.
   function verCatalogo() {
-    const productos = porPrecio(C.productos, p => p.precios.unico), temporada = productos.filter(p => p.temporada);
+    const productos = C.productos, temporada = productos.filter(p => p.temporada);
     return [
       temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(p => ficha(p)))),
       C.categorias.map(c => {
         const items = productos.filter(p => p.categoriaId === c.id && !p.temporada);
+        const destino = preciosDe(c, items);
         return items.length > 0 && h("section", { class: "bloque" },
-          h("div", { class: "titulo-fila" }, h("h2", {}, c.nombre), h("button", { id: "precios-" + c.id, "aria-label": "Ver precios de " + c.nombre, onclick: () => ir(seccionDe(c), "venta-" + c.id) }, "Ver precios")),
+          h("div", { class: "titulo-fila" }, h("h2", {}, c.nombre), destino && h("button", { id: "precios-" + c.id, "aria-label": "Ver precios de " + c.nombre, onclick: () => ir(...destino) }, "Ver precios")),
           h("div", { class: "rejilla" }, items.map(p => ficha(p))));
       })
     ];
@@ -351,7 +362,7 @@
     return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), C.caja.length > 0 && h("p", { class: "suave" }, (C.caja.every(i => i.tipo === "cuchufli") ? "Elige por unidad o en bolsita de 3. " : "Combina lo que quieras. ") + "El total se suma solo.")),
       Object.keys(TIPOS_CAJA).map(tipo => {
         const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
-        return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
+        return items.length > 0 && h("section", { id: "tipo-" + tipo }, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
           i.fotoUrl && imagen(i),
           h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
             i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible"))

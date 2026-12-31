@@ -93,7 +93,7 @@ var DIAS_RECORDAR = 30; // si se marca "Mantener la sesión en este equipo"
 var INTENTOS_MAXIMOS = 8;
 var MINUTOS_BLOQUEO = 15;
 var VUELTAS_CLAVE = 1000;
-var LLAVE_CATALOGO = 'catalogo';
+var LLAVE_CATALOGO = 'catalogo2'; // se cambia cuando cambia lo que se publica
 var SEGUNDOS_CATALOGO = 21600; // 6 horas, el máximo; se renueva con cada cambio
 var CARPETA_FOTOS = 'Delicias Fran - Fotos (públicas)';
 
@@ -459,7 +459,7 @@ function motivoOculto_(entidad, item, t) {
     if (incluido_(item) && !t.tipos.some(function (x) { return ofreceEn(item, x.id) && !motivoOculto_('tipos', x, t); })) {
       return 'Falta el precio de su torta';
     }
-  } else if (!Object.keys(item.precios).length) {
+  } else if (entidad !== 'productos' && !Object.keys(item.precios).length) { // el catálogo muestra también lo que no tiene precio
     return entidad === 'zonas' ? 'Sin valor: sale "a convenir"' : 'Sin precio';
   }
   if (item.temporada && !t.ajustes.temporadaActiva) return 'Temporada apagada';
@@ -722,7 +722,9 @@ function calcularPedido(cat, pedido, hoy) {
   lista(p.productos).forEach(function (c) {
     var i = c && buscar(cat.productos, c.id);
     if (!sirve(i, 'productos') || !cantidad(c.cantidad, 'productos')) return;
-    linea('productos', i.nombre + ' x ' + c.cantidad, precio(i, 'unico') * c.cantidad);
+    var v = precio(i, 'unico');
+    if (v === null) { error('productos', i.nombre + ' solo está para ver, no tiene precio.'); return; }
+    linea('productos', i.nombre + ' x ' + c.cantidad, v * c.cantidad);
   });
   if (!lineas.length && !errores.length) error('pedido', 'Tu pedido está vacío.');
 

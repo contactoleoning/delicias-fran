@@ -88,7 +88,9 @@ function calcularPedido(cat, pedido, hoy) {
   lista(p.productos).forEach(function (c) {
     var i = c && buscar(cat.productos, c.id);
     if (!sirve(i, 'productos') || !cantidad(c.cantidad, 'productos')) return;
-    linea('productos', i.nombre + ' x ' + c.cantidad, precio(i, 'unico') * c.cantidad);
+    var v = precio(i, 'unico');
+    if (v === null) { error('productos', i.nombre + ' solo está para ver, no tiene precio.'); return; }
+    linea('productos', i.nombre + ' x ' + c.cantidad, v * c.cantidad);
   });
   if (!lineas.length && !errores.length) error('pedido', 'Tu pedido está vacío.');
 

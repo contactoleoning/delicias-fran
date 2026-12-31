@@ -123,6 +123,11 @@ var C = guardar('caja', { nombre: 'C', tipo: 'galleta', precios: { unidad: 500, 
 api('marcar', { entidad: 'categorias', id: cat, campo: 'oculto', valor: false });
 var P = guardar('productos', { nombre: 'P', categoriaId: cat, precios: { unico: 2500 } }).id;
 api('guardarAjustes', { valores: { abonoPct: 50, diasMinimos: 3, fechasBloqueadas: '2030-01-05', maxSabores: 1, disenoEspecialActivo: false } });
+// El catálogo muestra también los productos sin precio, pero no se pueden comprar.
+var SP = guardar('productos', { nombre: 'SP', categoriaId: cat }).id;
+es('producto sin precio a la vista', [de('productos', SP).motivoOculto, publico().productos.filter(p => p.id === SP).map(p => p.precios)], ['', [{}]]);
+es('producto sin precio no se vende', (c => [c.errores.map(e => e.campo).filter(x => x !== 'fecha'), c.lineas.filter(l => l.grupo === 'productos').length])(calcularPedido(publico(), { productos: [{ id: SP, cantidad: 1 }] }, hoy_())), [['productos'], 0]);
+api('eliminar', { entidad: 'productos', id: SP });
 var F = '2030-01-10', coti = pedido => calcularPedido(publico(), pedido, hoy_());
 var torta = x => Object.assign({ moldeId: A, tipoId: T, opciones: [S1, X1], disenoId: DU }, x);
 var campos = c => c.errores.map(e => e.campo);

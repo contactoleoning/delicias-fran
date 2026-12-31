@@ -13,6 +13,8 @@ function cargarEjemplo(fotos) {
   ['basico', 'basico', 'medio', 'premium'].forEach((nivel, i) => g('disenos', { nombre: 'Diseño ejemplo ' + (i + 1), nivel, modoPrecio: 'unico', fotoId: foto(), precios: { unico: 3000 * (i + 1) } }));
   Object.entries({ galleta: 'Galleta ejemplo', alfajor: 'Alfajor ejemplo', cuchufli: 'Cuchuflí ejemplo' }).forEach(([tipo, nombre], i) => g('caja', { tipo, nombre, fotoId: i ? foto() : '', precios: tipo === 'cuchufli' ? { unidad: 500, pack3: 1300 } : { unidad: 500, docena: 5500, ciento: i ? 40000 : null } }));
   D.categorias.slice(0, 2).forEach((c, i) => { g('productos', { nombre: 'Producto ejemplo ' + (i * 2 + 1), categoriaId: c.id, fotoId: foto(), precios: { unico: 12000 } }); g('productos', { nombre: 'Producto ejemplo ' + (i * 2 + 2), categoriaId: c.id, noDisponible: i === 1, precios: { unico: 9000 } }); });
+  const cate = nombre => (D.categorias.find(c => c.nombre === nombre) || { id: 0 }).id || g('categorias', { nombre });
+  ['Cuchuflí', 'Queques'].forEach(c => g('productos', { nombre: 'Solo para ver ' + c, categoriaId: cate(c), fotoId: foto() }));
   D.zonas.slice(0, 3).forEach((z, i) => g('zonas', { ...z, precios: { valor: 2000 + i * 1500 } }));
   api('guardarAjustes', { valores: { abonoPct: 50, diasMinimos: 3, maxSabores: 1, disenoEspecialActivo: true, vigenciaDias: 7, whatsapp: '900000000', banco: 'Banco Ejemplo', tipoCuenta: 'Cuenta vista', numeroCuenta: '000000', rut: '1-9', titular: 'Titular Ejemplo', condiciones: 'Condición de ejemplo.' } });
 }
