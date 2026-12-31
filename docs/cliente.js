@@ -10,7 +10,7 @@
 
   let C = null, leido = 0, vista = "catalogo", nivel = "", mostrarErrores = false, fotoEspecial = null;
   let intento = "", enviado = null, llave = null; // pedido ya enviado y su {id, clave}
-  const nuevo = () => ({ torta: { moldeId: "", tipoId: "", opciones: [], disenoId: "" }, productos: {}, caja: {}, entrega: { modo: "retiro", comuna: "", otra: "" }, fecha: "" });
+  const nuevo = () => ({ torta: { moldeId: "", tipoId: "", mezcla: false, opciones: [], disenoId: "" }, productos: {}, caja: {}, entrega: { modo: "retiro", comuna: "", otra: "" }, fecha: "" });
   let P = nuevo();
   // Nombre, teléfono, dirección y mensaje no se guardan en el navegador: solo se envían con el pedido.
   const datos = { nombre: "", telefono: "", direccion: "", mensaje: "" };
@@ -47,6 +47,9 @@
     if (t.moldeId && !vale(porId(C.moldes, t.moldeId))) { nombre(porId(C.moldes, t.moldeId)); t.moldeId = ""; }
     if (t.tipoId) { const i = porId(C.tipos, t.tipoId); if (!vale(i) || (t.moldeId && !tiene(i, t.moldeId))) { nombre(i); t.tipoId = ""; } }
     t.opciones = t.opciones.filter(id => { const i = porId(C.opciones, id); if (vale(i) && (!t.moldeId || tiene(i, t.moldeId)) && (!t.tipoId || window.ofreceEn(i, t.tipoId))) return true; nombre(i); return false; });
+    const ingredientes = t.opciones.filter(id => porId(C.opciones, id).grupo === "ingrediente"), medida = porId(C.moldes, t.moldeId);
+    if (t.mezcla && t.tipoId && !C.opciones.some(o => o.grupo === "ingrediente" && window.ofreceEn(o, t.tipoId))) t.mezcla = false;
+    if (t.mezcla && medida) ingredientes.slice(window.reglaMezcla(C, medida).maximo).forEach(id => { nombre(porId(C.opciones, id)); t.opciones = t.opciones.filter(x => x !== id); });
     if (t.disenoId === "especial") { if (!C.ajustes.disenoEspecialActivo) { fuera.push("el diseño especial"); t.disenoId = ""; } }
     else if (t.disenoId) { const i = porId(C.disenos, t.disenoId); if (!vale(i) || (t.moldeId && precioDiseno(i) === null)) { nombre(i); t.disenoId = ""; } }
     for (const id in P.productos) if (!vale(porId(C.productos, id))) { nombre(porId(C.productos, id)); delete P.productos[id]; }
@@ -199,11 +202,56 @@
               h("span", {}, h("b", {}, x.nombre), x.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : h("span", { class: "num" }, pesos(x.precios[molde.id])), x.descripcion && h("span", { class: "suave bloque-texto" }, x.descripcion)))))
             : h("div", { class: "opciones" }, tortas.map(x => fila("radio", "tipo", x, t.tipoId === x.id, pesos(x.precios[molde.id]), x.descripcion, () => elegirTorta(x)))), falta("tipo")),
         !t.tipoId && h("p", { class: "suave" }, "Elige el tipo de torta para ver sus sabores."),
-        t.tipoId && grupo("sabor", "Sabor", a.maxSabores || 1, "un sabor"),
+        t.tipoId && verSabor(molde, grupo, falta),
         grupo("extra", "Extras", 0, "", "los que quieras"),
         verDisenos(falta)
       ]
     ];
+  }
+
+  const FAMILIAS = { clasico: "Clásicos", fruta: "Frutas", crema: "Cremas", mermelada: "Mermeladas", "": "Otros" };
+  const grupoDe = id => (porId(C.opciones, id) || {}).grupo;
+
+  /** Dos caminos: un sabor de la casa o una mezcla propia. Si solo hay uno, va directo. */
+  function verSabor(molde, grupo, falta) {
+    const t = P.torta, ofrece = g => C.opciones.some(o => o.grupo === g && window.ofreceEn(o, t.tipoId));
+    const casa = ofrece("sabor"), propia = ofrece("ingrediente"), regla = window.reglaMezcla(C, molde);
+    if (!propia) return grupo("sabor", "Sabor", C.ajustes.maxSabores || 1, "un sabor");
+    // Al cambiar de camino se conservan los extras, no el sabor.
+    const camino = m => cambiar(() => { t.mezcla = m; t.opciones = t.opciones.filter(id => grupoDe(id) === "extra"); });
+    if (!casa && !t.mezcla) t.mezcla = true;
+    const via = (m, id, titulo, texto) => h("label", { class: "opcion" }, h("input", { type: "radio", name: "camino", id, checked: t.mezcla === m, onchange: () => camino(m) }),
+      h("span", {}, h("b", {}, titulo), h("span", { class: "suave" }, texto)));
+    return [
+      casa && h("fieldset", { id: "paso-camino" }, h("legend", {}, "¿Cómo la quieres?"), h("div", { class: "opciones" },
+        via(false, "camino-casa", "Sabor de la casa", "Combinaciones listas. Solo eliges una."),
+        via(true, "camino-mezcla", "Crea tu propia mezcla", "Eliges " + regla.incluidos + " ingredientes incluidos en el precio" + (regla.siempre ? ", más " + regla.siempre.toLowerCase() : "") + "."))),
+      t.mezcla ? verMezcla(regla, falta) : grupo("sabor", "Sabor de la casa", C.ajustes.maxSabores || 1, "un sabor")
+    ];
+  }
+
+  function verMezcla(regla, falta) {
+    const t = P.torta, items = C.opciones.filter(o => o.grupo === "ingrediente" && window.ofreceEn(o, t.tipoId));
+    const elegidos = t.opciones.filter(id => grupoDe(id) === "ingrediente"), n = elegidos.length, lleno = n >= regla.maximo;
+    const usados = Math.min(n, regla.incluidos), mas = n - usados;
+    const valor = regla.adicional ? "+ " + pesos(regla.adicional) : "Incluido";
+    // El valor aparece antes de tocar: apenas se completan los incluidos, cada ingrediente libre muestra cuánto suma.
+    const avisoMezcla = "Llevas " + usados + " de " + regla.incluidos + " incluidos" + (mas ? " y " + mas + (mas === 1 ? " adicional (" : " adicionales (") + (regla.adicional ? "+ " + pesos(regla.adicional * mas) : "incluido") + ")" : "") + "."
+      + (lleno ? " Quita uno para cambiarlo." : usados === regla.incluidos ? (regla.adicional ? " Cada ingrediente adicional suma " + pesos(regla.adicional) + "." : " Puedes agregar más sin costo.") : "");
+    return h("fieldset", { id: "paso-ingrediente" }, h("legend", {}, "Tus ingredientes"),
+      h("p", { class: "nota", "aria-live": "polite" }, avisoMezcla, regla.siempre && [h("br"), "Siempre lleva " + regla.siempre.toLowerCase() + ", sin contar como ingrediente."]),
+      Object.keys(FAMILIAS).map(f => {
+        const suyos = items.filter(i => (i.familia || "") === f);
+        return suyos.length > 0 && h("div", { class: "familia" }, h("h3", {}, FAMILIAS[f]), h("div", { class: "opciones dos-col" }, suyos.map(i => {
+          const si = elegidos.includes(i.id), pagado = elegidos.indexOf(i.id) >= regla.incluidos;
+          return h("label", { class: "opcion" },
+            h("input", { type: "checkbox", id: "ing-" + i.id, checked: si, disabled: i.noDisponible || (!si && lleno), onchange: ev => {
+              const marcar = ev.currentTarget.checked;
+              cambiar(() => { t.opciones = marcar ? [...t.opciones, i.id] : t.opciones.filter(id => id !== i.id); });
+            } }),
+            h("span", {}, h("b", {}, i.nombre), i.noDisponible ? h("span", { class: "chip pausa" }, "No disponible") : (pagado || (!si && !lleno && n >= regla.incluidos)) && h("span", { class: "suave num" }, valor)));
+        })));
+      }), falta("ingrediente"), falta("sabor"));
   }
 
   function verDisenos(falta) {
@@ -267,7 +315,7 @@
     const minima = window.fechaMinima(C, hoy());
     const opcionComuna = (valor, t) => { const o = h("option", { value: valor }, t); o.selected = e.comuna === valor; return o; };
     const otra = h("input", { id: "otra", value: e.otra, maxlength: 60, onchange: () => cambiar(() => { e.otra = otra.value.trim(); }) });
-    const conError = ["molde", "tipo", "sabor", "extra", "opciones", "diseno"], tortaMal = k.errores.some(x => conError.includes(x.campo));
+    const conError = ["molde", "tipo", "sabor", "ingrediente", "extra", "opciones", "diseno"], tortaMal = k.errores.some(x => conError.includes(x.campo));
 
     return [
       h("section", { class: "bloque" }, h("h1", {}, "Tu pedido"),

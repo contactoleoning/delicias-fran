@@ -279,4 +279,27 @@ var ft = api('subirFoto', { base64: jpg }).fotoId; guardar('tipos', Object.assig
 es('la torta muestra su foto', [publico().tipos.find(x => x.id === T).fotoUrl.includes(ft), 'fotoId' in publico().tipos.find(x => x.id === T)], [true, false]);
 var ht = ESTADO.hojas.TiposTorta, cF = ht[0].indexOf('fotoId'); ESTADO.hojas.TiposTorta = ht.map(f => f.filter((x, k) => k !== cF)); onEdit(); api('estado');
 es('hoja anterior de tortas se lee igual', [de('tipos', T).nombre, de('tipos', T).fotoId, de('tipos', T).precios[A].valor], ['T', '', 10000]);
+
+// ---------- Mezcla propia ----------
+var ing = (n, x) => guardar('opciones', Object.assign({ nombre: n, grupo: 'ingrediente', familia: 'fruta' }, x)).id;
+var I1 = ing('I1'), I2 = ing('I2'), I3 = ing('I3'), I4 = ing('I4'), I5 = ing('I5'), IT = ing('IT', { tipos: ['nada', de('tipos', T).id] });
+var otraT = guardar('tipos', { nombre: 'Otra', precios: { [A]: 5000 } }).id;
+var mz = (ops, x) => coti({ torta: Object.assign({ moldeId: A, tipoId: T, mezcla: true, opciones: ops }, x), fecha: F });
+es('familia inválida', guardar('opciones', { nombre: 'Z', grupo: 'ingrediente', familia: 'x' }).ok, false);
+es('dos incluidos', [mz([I1, I2]).total, mz([I1, I2]).errores, mz([I1, I2]).lineas[1].texto], [10000, [], 'Mezcla propia: I1 y I2, con Crema']);
+es('sin valor de adicional no se permite el tercero', campos(mz([I1, I2, I3])), ['ingrediente']);
+guardar('moldes', Object.assign({}, de('moldes', A), { precios: { adicional: 1500 } }));
+es('tercero y cuarto se cobran', [mz([I1, I2, I3]).total, mz([I1, I2, I3, I4]).total, mz([I1, I2, I3, I4]).lineas.map(l => l.monto)], [11500, 13000, [10000, 0, 1500, 1500, 0]]);
+es('máximo por defecto', campos(mz([I1, I2, I3, I4, I5])), ['ingrediente']);
+es('repetir ingrediente no engaña', mz([I1, I1, I2]).total, 10000);
+es('mezcla vacía', campos(mz([])), ['ingrediente']);
+es('sabor y mezcla a la vez', campos(mz([I1, S1])), ['ingrediente']);
+es('ingredientes sin elegir mezcla', campos(coti({ torta: { moldeId: A, tipoId: T, opciones: [I1, I2, I3] }, fecha: F })), ['ingrediente', 'sabor']);
+es('sabor de la casa sigue igual', coti({ torta: { moldeId: A, tipoId: T, opciones: [S1] }, fecha: F }).total, 10000);
+es('ingrediente solo en su torta', [campos(mz([IT])), campos(mz([IT], { tipoId: otraT }))], [[], ['ingrediente', 'ingrediente']]);
+es('mezcla con extra', mz([I1, I2, X1]).lineas.map(l => l.monto), [10000, 0, 300, 0]);
+api('guardarAjustes', { valores: { ingredientesIncluidos: 3, maxIngredientes: 3, mezclaSiempre: '' } });
+es('reglas editables', [mz([I1, I2, I3]).total, campos(mz([I1, I2, I3, I4])), mz([I1]).lineas[1].texto], [10000, ['ingrediente'], 'Mezcla propia: I1']);
+api('guardarAjustes', { valores: { ingredientesIncluidos: '', maxIngredientes: '', mezclaSiempre: 'Crema' } });
+es('valor en 0 es gratis', [guardar('moldes', Object.assign({}, de('moldes', A), { precios: { adicional: 0 } })).ok, mz([I1, I2, I3]).total], [true, 10000]);
 print(ok + ' pruebas bien, ' + mal + ' con falla');

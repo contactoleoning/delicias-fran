@@ -5,7 +5,7 @@ function calcularPedido(cat, pedido, hoy) {
   var p = pedido && typeof pedido === 'object' ? pedido : {};
   function lista(x) { return Array.isArray(x) ? x.slice(0, 200) : []; }
   function buscar(items, id) { return items.filter(function (i) { return i.id === id; })[0]; }
-  function precio(item, v) { return Object.prototype.hasOwnProperty.call(item.precios, v) ? item.precios[v] : null; }
+  function precio(item, v) { return item.precios && Object.prototype.hasOwnProperty.call(item.precios, v) ? item.precios[v] : null; }
   function error(campo, texto) { errores.push({ campo: campo, texto: texto }); }
   function linea(grupo, texto, monto) { lineas.push({ grupo: grupo, texto: texto, monto: monto }); total += monto || 0; }
   function sirve(item, campo) {
@@ -25,8 +25,8 @@ function calcularPedido(cat, pedido, hoy) {
         if (precio(tipo, molde.id) === null) error('tipo', tipo.nombre + ' no se ofrece en ese tamaño.');
         else linea('torta', 'Torta ' + tipo.nombre + ', ' + molde.nombre + (molde.personas ? ' (' + molde.personas + ' personas)' : ''), precio(tipo, molde.id));
       }
-      var cuenta = { sabor: 0, extra: 0 }, vistas = {};
-      var nombres = { sabor: 'Sabor', extra: 'Extra' };
+      // El sabor va incluido: uno de la casa, o una mezcla propia hecha con ingredientes.
+      var sabores = [], ingredientes = [], extras = [], vistas = {}, mezcla = t.mezcla === true;
       elegidas.forEach(function (id) {
         if (vistas['_' + id]) return;
         vistas['_' + id] = true;
@@ -34,15 +34,27 @@ function calcularPedido(cat, pedido, hoy) {
         if (!sirve(o, 'opciones')) return;
         if (precio(o, molde.id) === null) { error(o.grupo, o.nombre + ' no se ofrece en ese tamaño.'); return; }
         if (tipo && !ofreceEn(o, tipo.id)) { error(o.grupo, o.nombre + ' no se ofrece en ' + tipo.nombre + '.'); return; }
-        cuenta[o.grupo]++;
-        linea('torta', nombres[o.grupo] + ' ' + o.nombre, precio(o, molde.id));
+        (o.grupo === 'sabor' ? sabores : o.grupo === 'ingrediente' ? ingredientes : extras).push(o);
       });
-      // El sabor va incluido en el precio de la torta: sin un máximo configurado, se elige uno.
-      var maximo = cat.ajustes.maxSabores || 1;
-      if (cuenta.sabor > maximo) error('sabor', 'Puedes elegir hasta ' + maximo + (maximo === 1 ? ' sabor.' : ' sabores.'));
-      if (!cuenta.sabor && cat.opciones.some(function (o) { return o.grupo === 'sabor' && !o.noDisponible && precio(o, molde.id) !== null && (!tipo || ofreceEn(o, tipo.id)); })) {
-        error('sabor', 'Elige el sabor de la torta.');
+      if (mezcla) {
+        var regla = reglaMezcla(cat, molde), nombres = ingredientes.map(function (o) { return o.nombre; });
+        if (sabores.length) error('ingrediente', 'Elige un sabor de la casa o tu propia mezcla, no ambos.');
+        if (!ingredientes.length) error('ingrediente', 'Elige los ingredientes de tu mezcla.');
+        else if (ingredientes.length > regla.maximo) error('ingrediente', 'Tu mezcla puede llevar hasta ' + regla.maximo + ' ingredientes.');
+        else {
+          linea('torta', 'Mezcla propia: ' + nombres.slice(0, regla.incluidos).join(' y ') + (regla.siempre ? ', con ' + regla.siempre : ''), 0);
+          nombres.slice(regla.incluidos).forEach(function (n) { linea('torta', 'Ingrediente adicional: ' + n, regla.adicional); });
+        }
+      } else {
+        var maximo = cat.ajustes.maxSabores || 1;
+        sabores.forEach(function (o) { linea('torta', 'Sabor ' + o.nombre, 0); });
+        if (ingredientes.length) error('ingrediente', 'Para usar ingredientes, elige crear tu propia mezcla.');
+        if (sabores.length > maximo) error('sabor', 'Puedes elegir hasta ' + maximo + (maximo === 1 ? ' sabor.' : ' sabores.'));
+        if (!sabores.length && cat.opciones.some(function (o) { return o.grupo !== 'extra' && !o.noDisponible && precio(o, molde.id) !== null && (!tipo || ofreceEn(o, tipo.id)); })) {
+          error('sabor', 'Elige el sabor de la torta.');
+        }
       }
+      extras.forEach(function (o) { linea('torta', 'Extra ' + o.nombre, precio(o, molde.id)); });
       if (t.disenoId === 'especial') {
         if (cat.ajustes.disenoEspecialActivo) {
           linea('torta', 'Diseño especial', null);
@@ -105,6 +117,13 @@ function calcularPedido(cat, pedido, hoy) {
 /** Un sabor sin tortas marcadas se ofrece en todas. */
 function ofreceEn(opcion, tipoId) {
   return !opcion.tipos || !opcion.tipos.length || opcion.tipos.indexOf(tipoId) >= 0;
+}
+/** Cuántos ingredientes van incluidos y cuánto vale cada adicional. Sin valor para ese tamaño, no se permiten adicionales. */
+function reglaMezcla(cat, molde) {
+  var a = cat.ajustes, incluidos = a.ingredientesIncluidos || 2;
+  var adicional = molde.precios && typeof molde.precios.adicional === 'number' ? molde.precios.adicional : null;
+  return { incluidos: incluidos, adicional: adicional, siempre: a.mezclaSiempre || '',
+    maximo: adicional === null ? incluidos : Math.max(incluidos, a.maxIngredientes || incluidos + 2) };
 }
 function fechaMinima(cat, hoy) {
   return new Date(new Date(hoy + 'T12:00:00Z').getTime() + (cat.ajustes.diasMinimos || 0) * 86400000).toISOString().slice(0, 10);

@@ -102,7 +102,8 @@
 
   const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
-  const VARIANTES = { unico: "Precio", unidad: "Unidad", docena: "Docena", ciento: "Ciento", valor: "Valor del despacho" };
+  const VARIANTES = { unico: "Precio", unidad: "Unidad", docena: "Docena", ciento: "Ciento", valor: "Valor del despacho", adicional: "Ingrediente adicional" };
+  const FAMILIAS = { clasico: "Clásico", fruta: "Fruta", crema: "Crema", mermelada: "Mermelada" };
   const nombreVariante = v => VARIANTES[v] || (D.moldes.find(m => m.id === v) || {}).nombre || "";
   const porCampo = (ent, campo, nombres) => Object.keys(nombres).map(k => ({ titulo: nombres[k], items: D[ent].filter(i => i[campo] === k), nuevo: { [campo]: k } }));
 
@@ -116,7 +117,9 @@
       interruptor("Diseño especial", a.disenoEspecialActivo ? "Encendido: el cliente podrá enviar una foto. Queda por confirmar y sin pago hasta cotizarlo." : "Apagado: el cliente solo elige de la galería.", "disenoEspecialActivo"),
       seccion("Tamaños", "moldes", "Agregar tamaño", [{ items: D.moldes, nuevo: {} }], "Según la cantidad de personas."),
       seccion("Tortas y su precio", "tipos", "Agregar torta", [{ items: D.tipos, nuevo: {} }], "Precio de la torta completa, por tamaño."),
-      seccion("Sabores", "opciones", "Agregar sabor", soloGrupo("sabor"), "Incluidos en el precio de la torta. En Editar eliges en qué tortas se ofrece cada uno."),
+      seccion("Sabores de la casa", "opciones", "Agregar sabor", soloGrupo("sabor"), "Combinaciones listas, incluidas en el precio de la torta. En Editar eliges en qué tortas se ofrece cada una."),
+      seccion("Ingredientes para mezcla propia", "opciones", "Agregar ingrediente", soloGrupo("ingrediente"),
+        "El cliente elige " + (a.ingredientesIncluidos || 2) + " incluidos en el precio" + (a.mezclaSiempre ? ", más " + a.mezclaSiempre.toLowerCase() : "") + ". Lo que cobra cada adicional se pone en Tamaños."),
       seccion("Extras que se cobran", "opciones", "Agregar extra", soloGrupo("extra"), "Lo adicional que suma al precio, por ejemplo doble manjar."),
       seccion("Diseños", "disenos", "Agregar diseño", porCampo("disenos", "nivel", NIVELES)),
       seccion("Galletas, alfajores y cuchuflí", "caja", "Agregar", porCampo("caja", "tipo", TIPOS_CAJA)),
@@ -149,7 +152,7 @@
       !grupos.length && h("p", { class: "suave" }, "Crea primero una categoría."));
   }
 
-  const incluido = i => i.grupo === "sabor";
+  const incluido = i => i.grupo === "sabor" || i.grupo === "ingrediente";
   const paraTortas = i => {
     const n = D.tipos.filter(t => i.tipos && i.tipos.includes(t.id)).map(t => t.nombre);
     return !i.tipos || !i.tipos.length ? "En todas las tortas" : n.length ? "Solo en: " + n.join(", ") : "Sin torta asignada";
@@ -178,7 +181,7 @@
       h("div", { class: "datos" },
         conFoto && (i.fotoUrl ? h("img", { src: i.fotoUrl, alt: "", loading: "lazy" }) : h("span", { class: "sin-foto" }, "Sin foto")),
         h("div", {}, h("h3", {}, i.nombre + (i.personas ? " (" + i.personas + " personas)" : "")),
-          ent === "opciones" && incluido(i) && h("p", { class: "suave" }, paraTortas(i)),
+          ent === "opciones" && incluido(i) && h("p", { class: "suave" }, (i.grupo === "ingrediente" && FAMILIAS[i.familia] ? FAMILIAS[i.familia] + ". " : "") + paraTortas(i)),
           ent === "zonas" && h("p", { class: "suave" }, i.comunas.join(", ") || "Sin comunas"),
           resumenPrecios(i), estado, i.temporada && h("span", { class: "chip" }, "Temporada"))),
       h("div", { class: "acciones" },
@@ -200,7 +203,7 @@
     const i = item || base || {}, partes = [], lee = {};
     const nombre = h("input", { value: i.nombre || "", required: true, maxlength: 120 });
     const [pregunta, ejemplo] = { tipos: ["Nombre de la torta", "Por ejemplo: Bizcocho."],
-      opciones: { sabor: ["Nombre del sabor", "Escribe la combinación completa. Por ejemplo: Manjar, Piña, Crema."], extra: ["Nombre del extra", "Por ejemplo: Doble manjar."] }[i.grupo] }[ent] || ["Nombre"];
+      opciones: { sabor: ["Nombre del sabor", "Escribe la combinación completa. Por ejemplo: Manjar, Piña, Crema."], ingrediente: ["Nombre del ingrediente", "Uno solo. Por ejemplo: Manjar."], extra: ["Nombre del extra", "Por ejemplo: Doble manjar."] }[i.grupo] }[ent] || ["Nombre"];
     if (ent === "moldes") {
       // El tamaño es la cantidad de personas: "30" se guarda como "30 personas".
       nombre.value = nombre.value.replace(/\s*personas?$/i, ""); nombre.setAttribute("inputmode", "numeric");
@@ -219,6 +222,7 @@
 
     if (ent === "productos") lista("categoriaId", "Categoría", Object.fromEntries(D.categorias.map(c => [c.id, c.nombre])));
     if (ent === "opciones") lee.grupo = () => i.grupo;
+    if (i.grupo === "ingrediente") { const s = elegir(FAMILIAS, i.familia || "clasico"); partes.push(campo("Grupo", s, "Para ordenarlo en la página del cliente.")); lee.familia = () => s.value; }
     if (ent === "opciones" && incluido(i)) {
       const casillas = D.tipos.map(t => [t.id, casilla(t.nombre, !(i.tipos || []).length || i.tipos.includes(t.id))]);
       partes.push(h("fieldset", {}, h("legend", {}, "¿En qué tortas se ofrece?"), h("div", { class: "comunas" }, casillas.map(c => c[1].nodo))));
@@ -240,6 +244,7 @@
     if (["productos"].includes(ent)) precios = tablaPrecios(["unico"], i);
     if (ent === "caja") precios = tablaPrecios(["unidad", "docena", "ciento"], i);
     if (ent === "zonas") precios = tablaPrecios(["valor"], i);
+    if (ent === "moldes") precios = tablaPrecios(["adicional"], i, false, "Mezcla propia: valor de cada ingrediente adicional");
     if (ent === "tipos") precios = tablaPrecios(moldes, i, true, "Precio de la torta completa");
     if (ent === "opciones" && !incluido(i)) precios = tablaPrecios(moldes, i, true, "Cuánto se suma al precio");
     if (precios) partes.push(precios.nodo);
@@ -252,7 +257,7 @@
       lee.modoPrecio = () => modo.value;
       precios = { leer: () => (modo.value === "unico" ? unico : molde).leer() };
     }
-    const nota = { zonas: "Vacío: el despacho sale \"a convenir\". $0: despacho gratis.", disenos: "Pon 0 si el diseño va incluido en el precio.",
+    const nota = { moldes: "Se cobra desde el ingrediente número " + ((D.ajustes.ingredientesIncluidos || 2) + 1) + ". Vacío: no se permiten adicionales.", zonas: "Vacío: el despacho sale \"a convenir\". $0: despacho gratis.", disenos: "Pon 0 si el diseño va incluido en el precio.",
       tipos: "Incluye el sabor. Deja vacío el tamaño que no vendas.", opciones: precios && "Deja vacío el tamaño en que no lo ofrezcas." }[ent];
     if (nota) partes.push(h("p", { class: "suave" }, nota));
     if (ent === "zonas") { const c = selectorComunas(i); partes.push(c.nodo); lee.comunas = c.leer; }
@@ -557,7 +562,10 @@
         c("whatsapp", "WhatsApp que recibe los pedidos", { type: "tel" }, "Celular chileno, por ejemplo +56 9 y ocho números."), c("instagram", "Usuario de Instagram", { autocapitalize: "none" })], "logoFotoId"),
       formulario("Datos bancarios y abono", a.banco || "Sin completar", [c("banco", "Banco"), c("tipoCuenta", "Tipo de cuenta"), c("numeroCuenta", "Número de cuenta", entero), c("rut", "RUT"), c("titular", "Titular"), c("correo", "Correo", { type: "email" }), c("abonoPct", "Abono (% del total)", entero)]),
       seccion("Zonas de despacho", "zonas", "Agregar zona", [{ items: D.zonas, nuevo: {} }]),
-      formulario("Armado de torta", "El cliente elige " + (a.maxSabores || 1) + (a.maxSabores > 1 ? " sabores" : " sabor"), [c("maxSabores", "Cuántos sabores puede elegir por torta", entero, "Vacío: uno.")]),
+      formulario("Armado de torta", "El cliente elige " + (a.maxSabores || 1) + (a.maxSabores > 1 ? " sabores" : " sabor"), [c("maxSabores", "Sabores de la casa que puede elegir por torta", entero, "Vacío: uno."),
+        c("ingredientesIncluidos", "Mezcla propia: ingredientes incluidos en el precio", entero, "Vacío: dos."),
+        c("maxIngredientes", "Mezcla propia: máximo de ingredientes en total", entero, "Vacío: dos más que los incluidos."),
+        c("mezclaSiempre", "Mezcla propia: lo que siempre va incluido", {}, "No cuenta como ingrediente. Por ejemplo: Crema.")]),
       formulario("Fechas de entrega", a.diasMinimos === "" ? "Sin completar" : a.diasMinimos + " días de anticipación", [c("diasMinimos", "Días mínimos de anticipación", entero), c("maxPedidosDia", "Máximo de pedidos por día (opcional)", entero, "Vacío: sin límite."), c("fechasBloqueadas", "", "fechas")]),
       formulario("Cotización y temporada", a.vigenciaDias === "" ? "Sin completar" : "Vigencia de " + a.vigenciaDias + " días", [c("vigenciaDias", "Vigencia de la cotización (días)", entero), c("condiciones", "Condiciones", "largo"), c("temporadaNombre", "Nombre de la temporada", {}, "Título que verá el cliente cuando esté encendida.")]));
   }

@@ -6,10 +6,10 @@ function cargarEjemplo(fotos) {
   const g = (entidad, item) => api('guardar', { entidad, item }).id;
   const foto = () => api('subirFoto', { base64: fotos[n++ % fotos.length] }).fotoId;
   let D = api('estado').datos;
-  const A = g('moldes', { nombre: '10 personas' }), B = g('moldes', { nombre: '25 personas' });
+  const A = g('moldes', { nombre: '10 personas', precios: { adicional: 2000 } }), B = g('moldes', { nombre: '25 personas' });
   D.tipos.slice(0, 3).forEach((t, i) => g('tipos', { ...t, fotoId: foto(), precios: i === 2 ? { [A]: 15000 } : { [A]: 14000 - i * 2000, [B]: 24000 - i * 2000 } }));
-  [['Sabor uno', 'sabor', 0, 0], ['Sabor dos', 'sabor'], ['Extra chico', 'extra', 1000, null], ['Extra doble', 'extra', 2000, 3000]]
-    .forEach(([nombre, grupo, a, b]) => g('opciones', { nombre, grupo, precios: { [A]: a, [B]: b } }));
+  [['Sabor uno', 'sabor', 0, 0], ['Sabor dos', 'sabor'], ['Ingrediente A', 'ingrediente', 0, 0, 'clasico'], ['Ingrediente B', 'ingrediente', 0, 0, 'clasico'], ['Ingrediente C', 'ingrediente', 0, 0, 'fruta'], ['Ingrediente D', 'ingrediente', 0, 0, 'fruta'], ['Ingrediente E', 'ingrediente', 0, 0, 'crema'], ['Extra chico', 'extra', 1000, null], ['Extra doble', 'extra', 2000, 3000]]
+    .forEach(([nombre, grupo, a, b, familia]) => g('opciones', { nombre, grupo, familia, precios: { [A]: a, [B]: b } }));
   ['basico', 'basico', 'medio', 'premium'].forEach((nivel, i) => g('disenos', { nombre: 'Diseño ejemplo ' + (i + 1), nivel, modoPrecio: 'unico', fotoId: foto(), precios: { unico: 3000 * (i + 1) } }));
   Object.entries({ galleta: 'Galleta ejemplo', alfajor: 'Alfajor ejemplo', cuchufli: 'Cuchuflí ejemplo' }).forEach(([tipo, nombre], i) => g('caja', { tipo, nombre, fotoId: i ? foto() : '', precios: { unidad: 500, docena: 5500, ciento: i ? 40000 : null } }));
   D.categorias.slice(0, 2).forEach((c, i) => { g('productos', { nombre: 'Producto ejemplo ' + (i * 2 + 1), categoriaId: c.id, fotoId: foto(), precios: { unico: 12000 } }); g('productos', { nombre: 'Producto ejemplo ' + (i * 2 + 2), categoriaId: c.id, noDisponible: i === 1, precios: { unico: 9000 } }); });
