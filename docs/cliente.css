@@ -10,11 +10,13 @@
 
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 12px; }
 .producto { display: grid; gap: 8px; align-content: start; }
-.producto .marco, .diseno .marco { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--fondo-suave); display: grid; place-items: center; color: var(--tinta-suave); font: 400 14px var(--texto); }
-.producto img, .diseno img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.marco { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--fondo-suave); display: grid; place-items: center; color: var(--tinta-suave); font: 400 14px var(--texto); }
+/* La foto llena el cuadro; el lugar exacto lo pone fotoCentrada(). */
+.marco img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; opacity: 0; transition: opacity .4s ease-out; }
+.marco img.lista { opacity: 1; }
 .producto h3 { overflow-wrap: anywhere; }
 .precio-grande { font: 600 16px var(--titulo); }
-.producto.pausado .marco img { opacity: .45; }
+.producto.pausado .marco img.lista { opacity: .45; }
 
 .contador { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; border: 1px solid var(--tinta); border-radius: 8px; text-align: center; font: 600 16px var(--titulo); }
 .contador button { border: 0; padding: 0; font-size: 20px; background: none; min-height: 42px; }
@@ -45,8 +47,9 @@ fieldset > .suave { margin-top: -6px; }
 .falta { color: var(--rojo); font-size: 15px; }
 
 .caja-item { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--linea); }
-.caja-item > img { width: 84px; height: 84px; border-radius: 10px; object-fit: cover; flex: none; }
-.caja-item > div { flex: 1; min-width: 0; display: grid; gap: 8px; }
+
+.caja-item > div:not(.marco) { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.caja-item > .marco { width: 84px; height: 84px; border-radius: 10px; flex: none; }
 .medida { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 12px; }
 
 .linea { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linea); }

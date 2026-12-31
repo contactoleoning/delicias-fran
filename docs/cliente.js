@@ -131,7 +131,33 @@
     if (foco) { const e = document.getElementById(foco); if (e) e.focus({ preventScroll: true }); }
   }
 
-  const imagen = (i, texto) => h("div", { class: "marco" }, i.fotoUrl ? h("img", { src: i.fotoUrl, alt: texto || i.nombre, loading: "lazy" }) : "Sin foto");
+  /* Cada foto se muestra con el producto al centro. Las cuadradas ya vienen centradas desde el administrador. */
+  const encuadres = new Map(); // foto → estilo ya calculado
+  function fotoCentrada(url, texto) {
+    const id = /^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+)/.exec(url);
+    const poner = e => { Object.assign(img.style, e); img.classList.add("lista"); };
+    const img = h("img", { alt: texto, loading: "lazy", crossorigin: "anonymous",
+      onload: () => {
+        if (!encuadres.has(url)) {
+          const W = img.naturalWidth, H = img.naturalHeight;
+          let e = {};
+          if (img.crossOrigin && Math.abs(W - H) > 4) {
+            try {
+              const m = window.DF.encuadrar(img), p = n => n / m.lado * 100 + "%";
+              e = { width: p(W), height: p(H), left: p(-m.x), top: p(-m.y) };
+            } catch (x) { /* queda el centro de la foto */ }
+          }
+          encuadres.set(url, e);
+        }
+        poner(encuadres.get(url));
+      },
+      onerror: () => { if (img.crossOrigin) { img.removeAttribute("crossorigin"); img.src = url; } else poner({}); }
+    });
+    if (encuadres.has(url)) poner(encuadres.get(url));
+    img.src = id ? "https://lh3.googleusercontent.com/d/" + id[1] + "=w1000" : url;
+    return img;
+  }
+  const imagen = (i, texto) => h("div", { class: "marco" }, i.fotoUrl ? fotoCentrada(i.fotoUrl, texto || i.nombre) : "Sin foto");
 
   function contador(id, nombre, n, poner, texto) {
     if (!n) return h("button", { id: id + "-mas", "aria-label": "Agregar " + nombre, onclick: () => cambiar(() => poner(1)) }, texto || "Agregar");
@@ -301,7 +327,7 @@
       Object.keys(TIPOS_CAJA).map(tipo => {
         const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
         return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
-          i.fotoUrl && h("img", { src: i.fotoUrl, alt: i.nombre, loading: "lazy" }),
+          i.fotoUrl && imagen(i),
           h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
             i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible"))
               : Object.keys(MEDIDAS).filter(v => tiene(i, v)).map(v => h("div", { class: "medida" },

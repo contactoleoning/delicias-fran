@@ -97,7 +97,7 @@
     const corte = (v, q) => { let s = 0; for (let i = 0; i < v.length; i++) { if (s + v[i] >= total * q) return i + (total * q - s) / (v[i] || 1); s += v[i]; } return v.length; };
     const x0 = corte(col, 0.025) / w * W, x1 = corte(col, 0.975) / w * W, y0 = corte(fil, 0.025) / h * H, y1 = corte(fil, 0.975) / h * H;
     // Si el producto es chico, se acerca un poco; nunca tanto que se vea borroso.
-    const lado = Math.min(corto, Math.max(corto * 0.75, Math.max(x1 - x0, y1 - y0) * 1.35));
+    const lado = Math.min(corto, Math.max(corto * 0.6, Math.max(x1 - x0, y1 - y0) * 1.24));
     const poner = (a, b, m) => Math.max(0, Math.min(m - lado, (a + b) / 2 - lado / 2));
     return { x: poner(x0, x1, W), y: poner(y0, y1, H), lado, letras: zonas };
   }
