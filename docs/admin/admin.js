@@ -352,26 +352,43 @@
 
   /* ---------- Fotos ---------- */
   function selectorFoto(id, url, titulo) {
-    let archivo = null, actual = id || "", preparando = Promise.resolve();
-    const marco = h("div", {}), quitar = h("button", { type: "button", onclick: ev => { archivo = null; actual = ""; ver(""); ev.currentTarget.dispatchEvent(new Event("input", { bubbles: true })); } }, "Quitar");
-    const ver = u => { marco.replaceChildren(u ? h("img", { src: u, alt: "Foto elegida" }) : h("span", { class: "sin-foto" }, "Sin foto")); quitar.hidden = !u; };
+    let archivo = null, editor = null, subida = false, actual = id || "", preparando = Promise.resolve();
+    const conEncuadre = !titulo; // el logo se sube entero
+    const marco = h("div", {}), quitar = h("button", { type: "button", onclick: ev => { archivo = editor = null; actual = ""; ver(""); ev.currentTarget.dispatchEvent(new Event("input", { bubbles: true })); } }, "Quitar");
+    const ver = u => { marco.replaceChildren(u ? h("img", { src: u, alt: "Foto elegida" }) : h("span", { class: "sin-foto" }, "Sin foto")); quitar.hidden = !u; centrar.hidden = !u || !conEncuadre || !!editor; caja.replaceChildren(...editor ? [editor.nodo] : []); marco.hidden = !!editor; };
+    const editar = img => { subida = false; editor = window.DF.editorFoto(img, () => { subida = false; caja.dispatchEvent(new Event("input", { bubbles: true })); }); ver(img.src); caja.scrollIntoView({ block: "center" }); };
+    // Foto ya guardada: se abre desde Google con permiso para recortarla aquí.
+    const abrirGuardada = () => new Promise((si, no) => {
+      const m = /[?&]id=([\w-]+)/.exec(url || ""), i = new Image();
+      i.crossOrigin = "anonymous"; i.onload = () => si(i); i.onerror = () => no(new Error("No se pudo abrir la foto. Elígela de nuevo desde tu equipo."));
+      i.src = m ? "https://lh3.googleusercontent.com/d/" + m[1] + "=w1400" : url;
+    });
+    const caja = h("div", {}), centrar = h("button", { type: "button", onclick: async ev => {
+      const b = ev.currentTarget; b.disabled = true;
+      try { editar(await abrirGuardada()); caja.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) { avisar(e.message, true); } finally { b.disabled = false; }
+    } }, "Centrar foto");
     ver(url);
     const texto = titulo || "Foto";
     const entrada = h("input", { type: "file", accept: "image/*", "aria-label": "Elegir " + texto.toLowerCase(), onchange: () => {
       const f = entrada.files[0]; entrada.value = "";
       if (!f) return;
-      preparando = achicar(f).then(a => { archivo = a; ver(URL.createObjectURL(a)); return ""; }, () => "No se pudo leer esa imagen. Prueba con una foto JPG o PNG.");
+      preparando = achicar(f).then(async a => {
+        const u = URL.createObjectURL(a);
+        if (conEncuadre) editar(await window.DF.cargarImagen(u)); else { archivo = a; ver(u); }
+        return "";
+      }).catch(() => "No se pudo leer esa imagen. Prueba con una foto JPG o PNG.");
       preparando.then(problema => { if (problema) avisar(problema, true); });
     } });
     return {
-      nodo: h("fieldset", {}, h("legend", {}, texto), h("div", { class: "foto" }, marco, h("div", {}, h("span", { class: "archivo" }, "Elegir foto", entrada), quitar))),
+      nodo: h("fieldset", {}, h("legend", {}, texto), h("div", { class: "foto" }, marco, h("div", {}, h("span", { class: "archivo" }, "Elegir foto", entrada), centrar, quitar)), caja),
       subir: async () => {
         const problema = await preparando; // si se guarda muy rápido, se espera a que la foto esté lista
         if (problema) { preparando = Promise.resolve(); throw new Error(problema); }
+        if (editor && !subida) archivo = await editor.recorte();
         if (archivo) {
           const base64 = await enBase64(archivo);
           actual = (await api("subirFoto", { base64 })).fotoId;
-          archivo = null; // si falla el guardado, no se sube dos veces
+          archivo = null; subida = true; // si falla el guardado, no se sube dos veces
         }
         return actual;
       }
