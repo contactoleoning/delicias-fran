@@ -44,5 +44,28 @@ window.DF = (() => {
     } finally { URL.revokeObjectURL(u); }
   }
   const enBase64 = archivo => new Promise((si, no) => { const l = new FileReader(); l.onload = () => si(l.result.split(",")[1]); l.onerror = no; l.readAsDataURL(archivo); });
-  return { h, pesos, montoLinea, avisar, achicar, enBase64, cargarImagen };
+  /** Si se publicó una versión nueva, recarga la página. "libre" dice si se puede sin perder lo que alguien escribe. */
+  function vigilarVersion(base, libre) {
+    const actual = document.querySelector('meta[name="version"]').content;
+    let nueva = "", revisado = 0;
+    const revisar = async () => {
+      if (document.hidden) return;
+      if (!nueva && Date.now() - revisado > 55000) {
+        revisado = Date.now();
+        try {
+          const r = await fetch(base + "version.txt?t=" + Date.now(), { cache: "no-store" }), v = (await r.text()).trim();
+          if (r.ok && /^\w{10}$/.test(v) && v !== actual) nueva = v;
+        } catch (e) { return; } // sin internet: se intenta después
+      }
+      if (!nueva || !libre()) return;
+      // Una sola recarga por versión, para no quedar dando vueltas si la red aún entrega la anterior.
+      try { if (sessionStorage.getItem("recargado") === nueva) return; sessionStorage.setItem("recargado", nueva); } catch (e) { return; }
+      location.reload();
+    };
+    revisar();
+    setInterval(revisar, 10000);
+    document.addEventListener("visibilitychange", revisar);
+  }
+
+  return { vigilarVersion, h, pesos, montoLinea, avisar, achicar, enBase64, cargarImagen };
 })();

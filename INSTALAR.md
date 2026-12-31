@@ -43,3 +43,5 @@ El cálculo del total está repetido a propósito en `docs/calculo.js` (cliente)
 
 Celular y computador usan los mismos datos. Con el administrador abierto, los cambios del otro equipo aparecen solos en unos 15 a 25 segundos. Si dos equipos editan lo mismo a la vez, el segundo recibe un aviso y no borra lo del primero.
 Si pierdes el celular, cambia la clave desde el menú de la hoja: eso cierra la sesión en todos los equipos.
+
+Antes de cada publicación corre `python3 dev/sellar.py`: pone el sello de versión para que las páginas abiertas se actualicen solas.

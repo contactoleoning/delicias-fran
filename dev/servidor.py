@@ -27,7 +27,7 @@ class Servidor(SimpleHTTPRequestHandler):
         self.end_headers(); self.wfile.write(cuerpo)
     def end_headers(self): self.send_header("Cache-Control", "no-store"); super().end_headers()
     def do_GET(self):
-        if self.path == "/config.js": self.enviar(b'window.DELICIAS_API = "/api";', "text/javascript")
+        if self.path.split("?")[0] == "/config.js": self.enviar(b'window.DELICIAS_API = "/api";', "text/javascript")
         elif self.path.startswith("/api"): self.enviar(ejecutar({"metodo": "GET"}).encode(), "application/json")
         elif self.path.startswith("/foto/"):
             f = json.loads(ESTADO.read_text())["archivos"].get(self.path[6:].split("&")[0])

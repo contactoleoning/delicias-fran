@@ -504,4 +504,7 @@
   }, 15000);
   window.addEventListener("hashchange", async () => { try { if (await abrirLink()) { pintar(); scrollTo(0, 0); } } catch (e) { avisar(e.message, true); } });
   iniciar();
+  // Las elecciones se conservan al recargar; el nombre, teléfono y foto no, así que con ellos escritos se espera.
+  window.DF.vigilarVersion("", () => !subiendo && !fotoEspecial && !intento && !Object.values(datos).some(Boolean)
+    && !document.activeElement.matches("input:not([type=radio]):not([type=checkbox]),textarea,select"));
 })();

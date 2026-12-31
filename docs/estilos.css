@@ -1,3 +1,4 @@
+/* Colores y controles compartidos por la página del cliente y el administrador. */
 :root {
   --tinta: #18181b; --tinta-suave: #5c3f45; --linea: #e5d5d8; --borde: #a58a90;
   --rosa: #f5c2cc; --rosa-claro: #fff0f3; --rosa-texto: #531f2e; --rosa-fuerte: #8a4b5c; --fondo-suave: #faf5f6;

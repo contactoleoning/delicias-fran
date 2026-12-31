@@ -634,4 +634,6 @@
     }
   }
   iniciar();
+  window.DF.vigilarVersion("../", () => !ocupado && !borradores.size && !document.querySelector("dialog[open]")
+    && !document.activeElement.matches("input:not([type=checkbox]),textarea,select"));
 })();
