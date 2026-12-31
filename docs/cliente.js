@@ -108,7 +108,7 @@
     const y = scrollY, foco = document.activeElement && document.activeElement.id;
     const k = calculo();
     const conTorta = C.moldes.length > 0, conCaja = C.caja.length > 0, conProductos = C.productos.length > 0;
-    const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Armar torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
+    const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Elige o arma tu torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
     if (vista !== "pedido" && pestanas.length && !pestanas.some(p => p[0] === vista)) vista = pestanas[0][0];
 
     let cuerpo;
@@ -198,7 +198,7 @@
     };
 
     return [
-      h("div", { class: "titulo-fila" }, h("h1", {}, "Arma tu torta"),
+      h("div", { class: "titulo-fila" }, h("h1", {}, "Elige o arma tu torta"),
         (t.moldeId || t.tipoId) && h("button", { id: "quitar-torta", onclick: () => { fotoEspecial = null; cambiar(() => { P.torta = nuevo().torta; }); } }, "Quitar torta")),
       h("fieldset", { id: "paso-molde" }, h("legend", {}, "Tamaño"),
         h("div", { class: "opciones" }, porPrecio(C.moldes, m => Math.min(minimo(m), 1e9)).map(m => fila("radio", "molde", m, t.moldeId === m.id, desde(m), m.personas && "Rinde para " + m.personas + " personas", () => elegirMolde(m)))), falta("molde")),

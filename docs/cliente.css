@@ -55,7 +55,7 @@ fieldset > .suave { margin-top: -6px; }
 .linea.total { border: 0; font: 700 20px var(--titulo); }
 .linea.abono { border: 0; border-radius: 8px; padding: 10px 12px; background: var(--rosa-claro); color: var(--rosa-texto); }
 .titulo-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.titulo-fila button { min-height: 44px; }
+.titulo-fila button { min-height: 44px; white-space: nowrap; flex: none; }
 
 .flotante { position: fixed; inset: auto 0 0; z-index: 6; background: #fff; border-top: 1px solid var(--linea); }
 .flotante > div { max-width: 640px; margin: auto; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -98,3 +98,4 @@ fieldset > .suave { margin-top: -6px; }
   mask-image: radial-gradient(circle at 50% var(--centro, 50vh), #000 calc(var(--onda) - 60vmax), transparent var(--onda));
   transition: opacity 3.4s ease-in-out, --onda 4.6s cubic-bezier(.35, .1, .5, 1);
 }
+.pestanas button, .titulo-fila h1 { text-wrap: balance; }
