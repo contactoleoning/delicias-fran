@@ -487,6 +487,7 @@
     } catch (e) {
       app.replaceChildren(h("div", { class: "vacio" }, h("h1", {}, "No pudimos cargar el catálogo"), h("p", {}, "Revisa tu internet e intenta de nuevo."), h("button", { onclick: iniciar }, "Reintentar")));
     }
+    window.PORTADA.abrir();
   }
   // Al volver a la página se traen los cambios de la tienda, sin interrumpir a quien está escribiendo.
   document.addEventListener("visibilitychange", async () => {
