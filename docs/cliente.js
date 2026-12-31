@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const { h, pesos, montoLinea, avisar, achicar, enBase64, textoBanco, dia } = window.DF;
+  const { h, pesos, montoLinea, avisar, achicar, enBase64, cargarImagen, textoBanco, dia } = window.DF;
   const app = document.getElementById("app");
   const LLAVE = "deliciasFranPedido";
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
@@ -23,10 +23,20 @@
   }
   const enviar = (accion, d) => pedir({ method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ accion, ...d }) });
   const pedirLogo = () => enviar("logo");
+  /** Arriba va un logo alargado, para que se lea. Si el cargado es redondo o cuadrado, queda el alargado de la página. */
+  let logoVisto = "", logoAncho = "";
+  function elegirLogo(url) {
+    if (url === logoVisto) return;
+    logoVisto = url;
+    const poner = x => { if (logoVisto !== url) return; logoAncho = x; const i = document.querySelector(".barra img"); if (i) i.src = x || "logo-letras.png"; };
+    if (url) cargarImagen(url).then(i => poner(i.naturalWidth >= i.naturalHeight * 1.8 ? url : "")).catch(() => { logoVisto = ""; });
+    else poner("");
+  }
   /** Cambia el catálogo y avisa si se cayó algo que el cliente ya había elegido. */
   function usarCatalogo(c) {
     const cambio = JSON.stringify(c) !== JSON.stringify(C), antes = C && calculo().total;
     C = c; leido = Date.now();
+    elegirLogo(c.ajustes.logoUrl);
     document.title = (c.ajustes.negocioNombre || "Pedidos") + " | Pedidos";
     const quitados = limpiar();
     if (cambio && quitados.length) avisar("Ya no se ofrece: " + [...new Set(quitados)].join(", ") + ". Lo quitamos de tu pedido.", true);
@@ -89,7 +99,7 @@
   function cabecera() {
     const a = C.ajustes;
     return h("header", { class: "barra" }, h("div", {},
-      h("img", { src: a.logoUrl || "logo.png", alt: [a.negocioNombre, a.negocioBajada].filter(Boolean).join(", ") }),
+      h("img", { src: logoAncho || "logo-letras.png", width: 1212, height: 291, alt: [a.negocioNombre, a.negocioBajada].filter(Boolean).join(", ") }),
       a.instagram && h("a", { class: "insta", href: "https://instagram.com/" + encodeURIComponent(a.instagram), target: "_blank", rel: "noopener noreferrer" }, "Instagram")));
   }
 

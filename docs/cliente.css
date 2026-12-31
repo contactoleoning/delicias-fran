@@ -1,5 +1,9 @@
 /* Página del cliente. Usa los colores y controles de estilos.css */
-.barra a.insta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 99px; background: var(--rosa-claro); color: var(--rosa-texto); font: 600 14px var(--titulo); text-decoration: none; }
+/* Encabezado grande, con el logo al centro. No queda fijo, para no tapar el menú al bajar. */
+.barra { position: static; background: var(--rosa-claro); border-bottom-color: var(--rosa); }
+.barra > div { flex-direction: column; gap: 14px; padding: calc(24px + env(safe-area-inset-top)) 16px 18px; }
+.barra img { width: min(420px, 88%); max-width: none; height: auto; max-height: 130px; }
+.barra a.insta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rosa); border-radius: 99px; background: #fff; color: var(--rosa-texto); font: 600 14px var(--titulo); text-decoration: none; }
 .pagina { padding-bottom: 120px; gap: 24px; }
 .bloque { display: grid; gap: 12px; }
 .temporada { background: var(--rosa-claro); border-radius: 16px; padding: 16px; }
