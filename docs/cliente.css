@@ -25,7 +25,7 @@
 .opcion input, .diseno input { width: 20px; height: 20px; margin: 0; accent-color: var(--tinta); flex: none; }
 .opcion:has(input:checked) { border-color: var(--rosa-fuerte); background: var(--rosa-claro); box-shadow: inset 0 0 0 1px var(--rosa-fuerte); }
 .opcion:has(input:disabled), .diseno:has(input:disabled) { opacity: .55; cursor: default; }
-.opcion:has(:focus-visible), .diseno:has(:focus-visible) { outline: 3px solid var(--rosa-fuerte); outline-offset: 2px; }
+.opcion:has(:focus-visible) { outline: 3px solid var(--rosa-fuerte); outline-offset: 2px; }
 .opcion input:focus-visible, .diseno input:focus-visible { outline: none; }
 .opciones { display: grid; gap: 8px; }
 .opciones.dos-col { grid-template-columns: 1fr 1fr; }
@@ -33,6 +33,8 @@
 .diseno b { font: 600 15px var(--titulo); display: block; overflow-wrap: anywhere; }
 .diseno input { position: absolute; top: 10px; left: 10px; }
 .diseno:has(input:checked) .marco { box-shadow: 0 0 0 3px var(--rosa-fuerte); }
+/* Con teclado, la tarjeta sin elegir se marca en la foto; la elegida ya tiene su borde. */
+.diseno:has(input:focus-visible:not(:checked)) .marco { box-shadow: 0 0 0 3px var(--tinta); }
 
 fieldset legend { font-size: 18px; }
 fieldset > .suave { margin-top: -6px; }
