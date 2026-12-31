@@ -94,7 +94,14 @@
     try { sessionStorage.setItem(LLAVE, JSON.stringify(P)); } catch (e) { /* sin almacenamiento: sigue igual */ }
     pintar();
   }
-  function ir(v) { vista = v; mostrarErrores = false; pintar(); scrollTo(0, 0); }
+  let ultima = "";
+  /** Cambia de sección. Con ancla, baja hasta esa parte. */
+  function ir(v, ancla) {
+    if (v === "pedido" && vista !== "pedido") ultima = vista;
+    vista = v; mostrarErrores = false; pintar();
+    const e = ancla && document.getElementById(ancla);
+    if (e) e.scrollIntoView(); else scrollTo(0, 0);
+  }
 
   function cabecera() {
     const a = C.ajustes;
@@ -107,7 +114,7 @@
     if (llave) { pintarEnviado(); return; }
     const y = scrollY, foco = document.activeElement && document.activeElement.id;
     const k = calculo();
-    const conTorta = C.moldes.length > 0, conCaja = C.caja.length > 0, conProductos = C.productos.length > 0;
+    const conTorta = C.moldes.length > 0 || productosDe("torta").length > 0, conCaja = C.caja.length > 0 || productosDe("caja").length > 0, conProductos = C.productos.length > 0;
     const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Elige o arma tu torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
     if (vista !== "pedido" && pestanas.length && !pestanas.some(p => p[0] === vista)) vista = pestanas[0][0];
 
@@ -119,12 +126,13 @@
     app.replaceChildren(...[
       cabecera(),
       h("main", { class: "pagina" },
-        vista === "pedido" ? h("button", { id: "volver", onclick: () => ir(pestanas.length ? pestanas[0][0] : "catalogo") }, "← Seguir eligiendo")
+        vista === "pedido" ? h("button", { id: "volver", onclick: () => ir(ultima || (pestanas.length ? pestanas[0][0] : "catalogo")) }, "← Seguir eligiendo")
           : pestanas.length > 1 && h("nav", { class: "pestanas" + (pestanas.length === 3 ? " tres" : ""), role: "tablist", "aria-label": "Secciones" },
             pestanas.map(([id, t]) => h("button", { id: "tab-" + id, role: "tab", "aria-selected": String(vista === id), onclick: () => ir(id) }, t))),
         cuerpo),
       vista !== "pedido" && hayAlgo() && h("div", { class: "flotante" }, h("div", {},
-        h("div", {}, h("span", { class: "suave" }, "Total hasta ahora"), h("strong", { "aria-live": "polite" }, pesos(k.total))),
+        vista === "catalogo" ? h("span", { class: "suave" }, "Tienes un pedido empezado")
+          : h("div", {}, h("span", { class: "suave" }, "Total hasta ahora"), h("strong", { "aria-live": "polite" }, pesos(k.total))),
         h("button", { id: "ver-pedido", class: "principal", onclick: () => ir("pedido") }, "Ver pedido")))
     ].filter(Boolean));
     scrollTo(0, y);
@@ -169,20 +177,34 @@
   const ponerEn = (donde, k) => n => { if (n > 0) donde[k] = n; else delete donde[k]; };
 
   /* ---------- Catálogo ---------- */
+  // El catálogo es una vitrina: no lleva precios ni botones de compra. Cada categoría se compra en su sección:
+  // las que dicen "torta" en el nombre, en la de tortas; el resto, en la de dulces.
+  const seccionDe = c => /torta/i.test(c.nombre) ? "torta" : "caja";
+  const productosDe = seccion => porPrecio(C.productos.filter(p => { const c = porId(C.categorias, p.categoriaId); return c && seccionDe(c) === seccion; }), p => p.precios.unico);
+  const ficha = (p, ...resto) => h("article", { class: "producto" + (p.noDisponible ? " pausado" : "") },
+    imagen(p), h("h3", {}, p.nombre), p.descripcion && h("p", { class: "suave" }, p.descripcion), ...resto,
+    p.noDisponible && h("span", {}, h("span", { class: "chip pausa" }, "No disponible")));
+  const enVenta = p => ficha(p, h("p", { class: "precio-grande num" }, pesos(p.precios.unico)),
+    !p.noDisponible && contador("p-" + p.id, p.nombre, P.productos[p.id], ponerEn(P.productos, p.id)));
+
   function verCatalogo() {
-    const tarjeta = p => h("article", { class: "producto" + (p.noDisponible ? " pausado" : "") },
-      imagen(p), h("h3", {}, p.nombre), p.descripcion && h("p", { class: "suave" }, p.descripcion),
-      h("p", { class: "precio-grande num" }, pesos(p.precios.unico)),
-      p.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible")) : contador("p-" + p.id, p.nombre, P.productos[p.id], ponerEn(P.productos, p.id)));
     const productos = porPrecio(C.productos, p => p.precios.unico), temporada = productos.filter(p => p.temporada);
     return [
-      temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(tarjeta))),
+      temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(p => ficha(p)))),
       C.categorias.map(c => {
         const items = productos.filter(p => p.categoriaId === c.id && !p.temporada);
-        return items.length > 0 && h("section", { class: "bloque" }, h("h2", {}, c.nombre), h("div", { class: "rejilla" }, items.map(tarjeta)));
+        return items.length > 0 && h("section", { class: "bloque" },
+          h("div", { class: "titulo-fila" }, h("h2", {}, c.nombre), h("button", { id: "precios-" + c.id, "aria-label": "Ver precios de " + c.nombre, onclick: () => ir(seccionDe(c), "venta-" + c.id) }, "Ver precios")),
+          h("div", { class: "rejilla" }, items.map(p => ficha(p))));
       })
     ];
   }
+
+  /** Productos del catálogo con su precio y su botón, dentro de la sección que les toca. */
+  const ventaDe = seccion => C.categorias.filter(c => seccionDe(c) === seccion).map(c => {
+    const items = productosDe(seccion).filter(p => p.categoriaId === c.id);
+    return items.length > 0 && h("section", { class: "bloque", id: "venta-" + c.id }, h("h2", {}, c.nombre), h("div", { class: "rejilla" }, items.map(enVenta)));
+  });
 
   /* ---------- Armar torta ---------- */
   function verTorta(k) {
@@ -223,8 +245,11 @@
         }))), falta(clave));
     };
 
+    const listas = productosDe("torta").length > 0;
+    if (!C.moldes.length) return [h("h1", {}, "Elige tu torta"), ventaDe("torta")];
     return [
-      h("div", { class: "titulo-fila" }, h("h1", {}, "Elige o arma tu torta"),
+      listas && [h("h1", {}, "Elige o arma tu torta"), ventaDe("torta")],
+      h("div", { class: "titulo-fila", id: "armar" }, listas ? h("h2", {}, "Arma tu torta") : h("h1", {}, "Elige o arma tu torta"),
         (t.moldeId || t.tipoId) && h("button", { id: "quitar-torta", onclick: () => { fotoEspecial = null; cambiar(() => { P.torta = nuevo().torta; }); } }, "Quitar torta")),
       h("fieldset", { id: "paso-molde" }, h("legend", {}, "Tamaño"),
         h("div", { class: "opciones" }, porPrecio(C.moldes, m => Math.min(minimo(m), 1e9)).map(m => fila("radio", "molde", m, t.moldeId === m.id, desde(m), m.personas && "Rinde para " + m.personas + " personas", () => elegirMolde(m)))), falta("molde")),
@@ -323,7 +348,7 @@
 
   /* ---------- Armar caja ---------- */
   function verCaja() {
-    return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), h("p", { class: "suave" }, (C.caja.every(i => i.tipo === "cuchufli") ? "Elige por unidad o en bolsita de 3. " : "Combina lo que quieras. ") + "El total se suma solo.")),
+    return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), C.caja.length > 0 && h("p", { class: "suave" }, (C.caja.every(i => i.tipo === "cuchufli") ? "Elige por unidad o en bolsita de 3. " : "Combina lo que quieras. ") + "El total se suma solo.")),
       Object.keys(TIPOS_CAJA).map(tipo => {
         const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
         return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
@@ -333,14 +358,14 @@
               : Object.keys(MEDIDAS).filter(v => tiene(i, v)).map(v => h("div", { class: "medida" },
                 h("span", {}, MEDIDAS[v] + " ", h("strong", { class: "num" }, pesos(i.precios[v]))),
                 contador("c-" + i.id + "-" + v, i.nombre + ", " + MEDIDAS[v].toLowerCase(), P.caja[i.id + "|" + v], ponerEn(P.caja, i.id + "|" + v))))))));
-      })];
+      }), ventaDe("caja")];
   }
 
   /* ---------- Pedido ---------- */
   function errorTelefono() { const n = datos.telefono.replace(/\D/g, ""); return /^(56)?9\d{8}$/.test(n) ? "" : "Escribe un celular chileno, por ejemplo +56 9 y ocho números."; }
 
   function verPedido(k) {
-    if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta, dulces o productos del catálogo."));
+    if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta o algo dulce para empezar."));
     const e = P.entrega, a = C.ajustes;
     const falta = (...campos) => mostrarErrores && k.errores.filter(x => campos.includes(x.campo)).map(x => h("p", { class: "falta", role: "alert" }, x.texto));
     const linea = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, montoLinea(l)));
@@ -357,7 +382,7 @@
     return [
       h("section", { class: "bloque" }, h("h1", {}, "Tu pedido"),
         h("div", {}, k.lineas.map(linea)),
-        tortaMal && h("div", { class: "nota" }, h("p", {}, "Tu torta está incompleta: " + k.errores.filter(x => conError.includes(x.campo)).map(x => x.texto).join(" ")), h("br"), h("button", { id: "completar", onclick: () => { ir("torta"); mostrarErrores = true; pintar(); } }, "Completar torta")),
+        tortaMal && h("div", { class: "nota" }, h("p", {}, "Tu torta está incompleta: " + k.errores.filter(x => conError.includes(x.campo)).map(x => x.texto).join(" ")), h("br"), h("button", { id: "completar", onclick: () => { ir("torta", "armar"); mostrarErrores = true; pintar(); } }, "Completar torta")),
         falta("caja", "productos"),
         h("div", { "aria-live": "polite" },
           h("div", { class: "linea total" }, h("span", {}, k.confirmar.length ? "Total sin lo por convenir" : "Total"), h("span", { class: "num" }, pesos(k.total))),

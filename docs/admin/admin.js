@@ -124,7 +124,8 @@
       seccion("Diseños", "disenos", "Agregar diseño", porCampo("disenos", "nivel", NIVELES)),
       seccion("Galletas, alfajores y cuchuflí", "caja", "Agregar", porCampo("caja", "tipo", TIPOS_CAJA)),
       seccion("Categorías", "categorias", "Agregar categoría", [{ items: D.categorias, nuevo: {} }]),
-      seccion("Productos del catálogo", "productos", "Agregar producto", D.categorias.map(c => ({ titulo: c.nombre, items: D.productos.filter(p => p.categoriaId === c.id), nuevo: { categoriaId: c.id } }))));
+      seccion("Productos del catálogo", "productos", "Agregar producto", D.categorias.map(c => ({ titulo: c.nombre, items: D.productos.filter(p => p.categoriaId === c.id), nuevo: { categoriaId: c.id } })),
+        "En el catálogo se ven sin precio. El precio aparece en la sección de tortas si la categoría lleva la palabra Torta; si no, en la de dulces."));
   }
 
   function interruptor(titulo, texto, clave) {
