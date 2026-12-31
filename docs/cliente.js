@@ -5,7 +5,7 @@
   const LLAVE = "deliciasFranPedido";
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
   const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
-  const MEDIDAS = { unidad: "Unidad", docena: "Docena", ciento: "Ciento" };
+  const MEDIDAS = { unidad: "Unidad", pack3: "Pack de 3", docena: "Docena", ciento: "Ciento" };
   const OTRA = "__otra";
 
   let C = null, leido = 0, vista = "catalogo", nivel = "", mostrarErrores = false, fotoEspecial = null;

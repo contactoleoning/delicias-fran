@@ -77,7 +77,7 @@ function calcularPedido(cat, pedido, hoy) {
     error(campo, 'Revisa las cantidades: deben ir de 1 a 99.');
     return false;
   }
-  var medidas = { unidad: 'unidad', docena: 'docena', ciento: 'ciento' };
+  var medidas = { unidad: 'unidad', pack3: 'pack de 3', docena: 'docena', ciento: 'ciento' };
   lista(p.caja).forEach(function (c) {
     var i = c && buscar(cat.caja, c.id);
     if (!sirve(i, 'caja') || !cantidad(c.cantidad, 'caja')) return;

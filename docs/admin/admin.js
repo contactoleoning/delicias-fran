@@ -102,7 +102,7 @@
 
   const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
-  const VARIANTES = { unico: "Precio", unidad: "Unidad", docena: "Docena", ciento: "Ciento", valor: "Valor del despacho", adicional: "Ingrediente adicional" };
+  const VARIANTES = { unico: "Precio", unidad: "Unidad", pack3: "Pack de 3", docena: "Docena", ciento: "Ciento", valor: "Valor del despacho", adicional: "Ingrediente adicional" };
   const FAMILIAS = { clasico: "Clásico", fruta: "Fruta", crema: "Crema", mermelada: "Mermelada" };
   const nombreVariante = v => VARIANTES[v] || (D.moldes.find(m => m.id === v) || {}).nombre || "";
   const porCampo = (ent, campo, nombres) => Object.keys(nombres).map(k => ({ titulo: nombres[k], items: D[ent].filter(i => i[campo] === k), nuevo: { [campo]: k } }));
@@ -232,7 +232,7 @@
         return si.length === casillas.length ? [] : si; // todas marcadas: vale también para las tortas que agregues después
       };
     }
-    if (ent === "caja") lista("tipo", "Tipo", { galleta: "Galleta", alfajor: "Alfajor", cuchufli: "Cuchuflí" });
+    const tipoCaja = ent === "caja" && lista("tipo", "Tipo", { galleta: "Galleta", alfajor: "Alfajor", cuchufli: "Cuchuflí" });
     if (ent === "disenos") lista("nivel", "Nivel", NIVELES);
     if (["productos", "tipos", "caja"].includes(ent)) { const t = h("textarea", { value: i.descripcion || "", maxlength: 3000 }); partes.push(campo("Descripción (opcional)", t)); lee.descripcion = () => t.value; }
 
@@ -242,12 +242,19 @@
     let precios = null;
     const moldes = D.moldes.map(m => m.id);
     if (["productos"].includes(ent)) precios = tablaPrecios(["unico"], i);
-    if (ent === "caja") precios = tablaPrecios(["unidad", "docena", "ciento"], i);
+    if (ent === "caja") {
+      // Las formas de venta dependen del tipo elegido.
+      const pack = tablaPrecios(["unidad", "pack3"], i), otros = tablaPrecios(["unidad", "docena", "ciento"], i), esPack = () => tipoCaja.value === "cuchufli";
+      const ver = () => { pack.nodo.hidden = !esPack(); otros.nodo.hidden = esPack(); };
+      tipoCaja.addEventListener("change", ver); ver();
+      partes.push(pack.nodo, otros.nodo);
+      precios = { leer: () => (esPack() ? pack : otros).leer() };
+    }
     if (ent === "zonas") precios = tablaPrecios(["valor"], i);
     if (ent === "moldes") precios = tablaPrecios(["adicional"], i, false, "Mezcla propia: valor de cada ingrediente adicional");
     if (ent === "tipos") precios = tablaPrecios(moldes, i, true, "Precio de la torta completa");
     if (ent === "opciones" && !incluido(i)) precios = tablaPrecios(moldes, i, true, "Cuánto se suma al precio");
-    if (precios) partes.push(precios.nodo);
+    if (precios && precios.nodo) partes.push(precios.nodo);
     if (ent === "disenos") {
       const unico = tablaPrecios(["unico"], i, false, "Cuánto suma este diseño"), molde = tablaPrecios(moldes, i, true, "Cuánto suma este diseño");
       const modo = elegir({ unico: "Lo mismo en todos los tamaños", molde: "Distinto según el tamaño" }, i.modoPrecio || "unico");

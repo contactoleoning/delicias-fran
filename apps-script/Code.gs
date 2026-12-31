@@ -11,6 +11,7 @@
 /* ---------- Estructura de datos ---------- */
 
 // variantes: qué precios admite cada ítem.
+//   'caja' = según el producto (ver VARIANTES_CAJA)
 //   null = no lleva precio · 'moldes' = uno por molde · 'diseno' = único o por molde · lista = fijos
 // cero: si acepta precio $0 (por ejemplo, un sabor incluido sin costo).
 var ENTIDADES = {
@@ -30,7 +31,7 @@ var ENTIDADES = {
   caja: {
     hoja: 'ProductosCaja',
     campos: { tipo: ['galleta', 'alfajor', 'cuchufli'], descripcion: 'texto', fotoId: 'foto', temporada: 'si' },
-    variantes: ['unidad', 'docena', 'ciento'], cero: false
+    variantes: 'caja', cero: false
   },
   disenos: {
     hoja: 'Disenos',
@@ -39,6 +40,8 @@ var ENTIDADES = {
   },
   zonas: { hoja: 'Zonas', campos: { comunas: 'lista' }, variantes: ['valor'], cero: true }
 };
+// El cuchuflí se vende por unidad o en bolsita de 3 del mismo sabor.
+var VARIANTES_CAJA = { cuchufli: ['unidad', 'pack3'], galleta: ['unidad', 'docena', 'ciento'], alfajor: ['unidad', 'docena', 'ciento'] };
 var CAMPOS_BASE = ['id', 'nombre', 'orden', 'oculto', 'noDisponible'];
 var COLUMNAS_PRECIOS = ['itemId', 'variante', 'precio', 'actualizado', 'entidad'];
 var PRECIO_MAXIMO = 10000000;
@@ -550,6 +553,7 @@ function guardar_(d) {
 /** Devuelve la tabla completa de precios con los del ítem al día. La fecha solo cambia si cambia el precio. */
 function prepararPrecios_(ent, item, nuevos) {
   var def = ENTIDADES[ent], v = def.variantes;
+  if (v === 'caja') v = VARIANTES_CAJA[item.tipo];
   if (v === 'diseno') v = item.modoPrecio === 'molde' ? 'moldes' : ['unico'];
   if (v === 'moldes') v = leerItems_('moldes').map(function (m) { return m.id; });
   if (incluido_(item)) v = [];
@@ -706,7 +710,7 @@ function calcularPedido(cat, pedido, hoy) {
     error(campo, 'Revisa las cantidades: deben ir de 1 a 99.');
     return false;
   }
-  var medidas = { unidad: 'unidad', docena: 'docena', ciento: 'ciento' };
+  var medidas = { unidad: 'unidad', pack3: 'pack de 3', docena: 'docena', ciento: 'ciento' };
   lista(p.caja).forEach(function (c) {
     var i = c && buscar(cat.caja, c.id);
     if (!sirve(i, 'caja') || !cantidad(c.cantidad, 'caja')) return;

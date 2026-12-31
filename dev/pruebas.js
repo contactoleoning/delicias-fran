@@ -302,4 +302,15 @@ api('guardarAjustes', { valores: { ingredientesIncluidos: 3, maxIngredientes: 3,
 es('reglas editables', [mz([I1, I2, I3]).total, campos(mz([I1, I2, I3, I4])), mz([I1]).lineas[1].texto], [10000, ['ingrediente'], 'Mezcla propia: I1']);
 api('guardarAjustes', { valores: { ingredientesIncluidos: '', maxIngredientes: '', mezclaSiempre: 'Crema' } });
 es('valor en 0 es gratis', [guardar('moldes', Object.assign({}, de('moldes', A), { precios: { adicional: 0 } })).ok, mz([I1, I2, I3]).total], [true, 10000]);
+
+// ---------- Cuchuflí por unidad y pack de 3 ----------
+var CU = guardar('caja', { nombre: 'Cu', tipo: 'cuchufli', precios: { unidad: 600, pack3: 1500, docena: 5000, ciento: 9 } }).id;
+es('cuchuflí solo unidad y pack', publico().caja.find(x => x.id === CU).precios, { unidad: 600, pack3: 1500 });
+var cc = coti({ caja: [{ id: CU, variante: 'pack3', cantidad: 2 }, { id: CU, variante: 'unidad', cantidad: 1 }], fecha: F });
+es('pack de 3 se cobra', [cc.total, cc.errores, cc.lineas[0].texto], [3600, [], 'Cu, pack de 3 x 2']);
+es('cuchuflí por docena no se vende', campos(coti({ caja: [{ id: CU, variante: 'docena', cantidad: 1 }], fecha: F })), ['caja']);
+var GA = guardar('caja', { nombre: 'Ga', tipo: 'galleta', precios: { unidad: 1, pack3: 2, docena: 3 } }).id;
+es('galleta sin pack', publico().caja.find(x => x.id === GA).precios, { unidad: 1, docena: 3 });
+guardar('caja', Object.assign({}, de('caja', GA), { tipo: 'cuchufli', precios: { unidad: 1, pack3: 7 } }));
+es('al cambiar de tipo se ajustan los precios', publico().caja.find(x => x.id === GA).precios, { unidad: 1, pack3: 7 });
 print(ok + ' pruebas bien, ' + mal + ' con falla');
