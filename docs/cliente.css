@@ -83,8 +83,7 @@ fieldset > .suave { margin-top: -6px; }
 #portada.llega p { opacity: 1; }
 #portada button:active { transform: scale(.96); }
 #portada span { display: block; padding: 36px 30px; border-radius: 999px; background: var(--rosa-claro); }
-/* El logo viene sobre blanco: al multiplicar, ese blanco toma el rosa del óvalo. */
-#portada img { display: block; width: 240px; max-width: 100%; height: auto; mix-blend-mode: multiply; filter: brightness(1.08); }
+#portada img { display: block; width: 240px; max-width: 100%; height: auto; }
 .con-portada { overflow: hidden; }
 .con-portada #app { opacity: 0; }
 /* El menú se descubre desde el logo hacia afuera, siguiendo la onda. */
