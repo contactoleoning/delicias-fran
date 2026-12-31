@@ -6,7 +6,7 @@ function cargarEjemplo(fotos) {
   const g = (entidad, item) => api('guardar', { entidad, item }).id;
   const foto = () => api('subirFoto', { base64: fotos[n++ % fotos.length] }).fotoId;
   let D = api('estado').datos;
-  const A = g('moldes', { nombre: 'Molde ejemplo chico', personas: '10' }), B = g('moldes', { nombre: 'Molde ejemplo grande', personas: '20-25' });
+  const A = g('moldes', { nombre: '10 personas' }), B = g('moldes', { nombre: '25 personas' });
   D.tipos.slice(0, 3).forEach((t, i) => g('tipos', { ...t, fotoId: foto(), precios: i === 2 ? { [A]: 15000 } : { [A]: 14000 - i * 2000, [B]: 24000 - i * 2000 } }));
   [['Sabor uno', 'sabor', 0, 0], ['Sabor dos', 'sabor'], ['Extra chico', 'extra', 1000, null], ['Extra doble', 'extra', 2000, 3000]]
     .forEach(([nombre, grupo, a, b]) => g('opciones', { nombre, grupo, precios: { [A]: a, [B]: b } }));

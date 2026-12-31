@@ -5,7 +5,7 @@
   let D = null, pestana = "pedidos", ocupado = false;
   let versionPedidos = 0, pendiente = false; // pendiente: llegó algo de otro equipo y falta mostrarlo
   let pedidos = null, errorPedidos = "", filtro = "activos";
-  const abiertas = new Set(["Tamaños (moldes)"]);
+  const abiertas = new Set(["Tamaños"]);
   const borradores = new Map(); // secciones de Ajustes con cambios sin guardar
 
   /* ---------- Utilidades ---------- */
@@ -114,7 +114,7 @@
       h("p", { class: "nota" }, h("strong", {}, "Cómo se arma el precio: "), "torta completa según su tamaño, más los extras y el diseño que elija el cliente. El sabor va incluido."),
       interruptor("Sección Temporada", a.temporadaActiva ? "Encendida: se ven los productos marcados como temporada." : "Apagada: los productos de temporada están ocultos.", "temporadaActiva"),
       interruptor("Diseño especial", a.disenoEspecialActivo ? "Encendido: el cliente podrá enviar una foto. Queda por confirmar y sin pago hasta cotizarlo." : "Apagado: el cliente solo elige de la galería.", "disenoEspecialActivo"),
-      seccion("Tamaños (moldes)", "moldes", "Agregar tamaño", [{ items: D.moldes, nuevo: {} }]),
+      seccion("Tamaños", "moldes", "Agregar tamaño", [{ items: D.moldes, nuevo: {} }], "Según la cantidad de personas."),
       seccion("Tortas y su precio", "tipos", "Agregar torta", [{ items: D.tipos, nuevo: {} }], "Precio de la torta completa, por tamaño."),
       seccion("Sabores", "opciones", "Agregar sabor", soloGrupo("sabor"), "Incluidos en el precio de la torta. En Editar eliges en qué tortas se ofrece cada uno."),
       seccion("Extras que se cobran", "opciones", "Agregar extra", soloGrupo("extra"), "Lo adicional que suma al precio, por ejemplo doble manjar."),
@@ -199,13 +199,24 @@
   function editar(ent, item, base) {
     const i = item || base || {}, partes = [], lee = {};
     const nombre = h("input", { value: i.nombre || "", required: true, maxlength: 120 });
-    const [pregunta, ejemplo] = { moldes: ["Tamaño", "Por ejemplo: 20x30."], tipos: ["Nombre de la torta", "Por ejemplo: Bizcocho."],
+    const [pregunta, ejemplo] = { tipos: ["Nombre de la torta", "Por ejemplo: Bizcocho."],
       opciones: { sabor: ["Nombre del sabor", "Escribe la combinación completa. Por ejemplo: Manjar, Piña, Crema."], extra: ["Nombre del extra", "Por ejemplo: Doble manjar."] }[i.grupo] }[ent] || ["Nombre"];
-    partes.push(campo(pregunta, nombre, ejemplo));
-    lee.nombre = () => nombre.value;
+    if (ent === "moldes") {
+      // El tamaño es la cantidad de personas: "30" se guarda como "30 personas".
+      nombre.value = nombre.value.replace(/\s*personas?$/i, ""); nombre.setAttribute("inputmode", "numeric");
+      partes.push(campo("¿Para cuántas personas?", nombre, "Solo el número. Por ejemplo: 30."));
+      lee.nombre = () => {
+        const n = nombre.value.trim().replace(/\s*personas?$/i, "");
+        if (!/^\d{1,3}$/.test(n) || Number(n) < 1) throw new Error("Escribe la cantidad de personas, por ejemplo 30.");
+        return Number(n) + (Number(n) === 1 ? " persona" : " personas");
+      };
+      lee.personas = () => "";
+    } else {
+      partes.push(campo(pregunta, nombre, ejemplo));
+      lee.nombre = () => nombre.value;
+    }
     const lista = (clave, texto, opciones) => { const s = elegir(opciones, i[clave]); partes.push(campo(texto, s)); lee[clave] = () => s.value; return s; };
 
-    if (ent === "moldes") { const p = h("input", { value: i.personas || "", maxlength: 120 }); partes.push(campo("Personas que rinde", p, "Un número o un rango.")); lee.personas = () => p.value; }
     if (ent === "productos") lista("categoriaId", "Categoría", Object.fromEntries(D.categorias.map(c => [c.id, c.nombre])));
     if (ent === "opciones") lee.grupo = () => i.grupo;
     if (ent === "opciones" && incluido(i)) {
