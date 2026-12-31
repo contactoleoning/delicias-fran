@@ -53,6 +53,7 @@ var AJUSTES = {
   instagram: { tipo: 'instagram', inicial: 'delicias.fran83' },
   whatsapp: { tipo: 'whatsapp', inicial: '' },
   logoFotoId: { tipo: 'foto', inicial: '' },
+  seccionDulces: { tipo: 'corto', inicial: 'Cuchuflí y dulces' },
   temporadaActiva: { tipo: 'si', inicial: false },
   temporadaNombre: { tipo: 'corto', inicial: '' },
   disenoEspecialActivo: { tipo: 'si', inicial: false },
@@ -74,7 +75,7 @@ var AJUSTES = {
   condiciones: { tipo: 'texto', inicial: '' }
 };
 // Lo único de Ajustes que puede ver un visitante. Los datos bancarios no van aquí.
-var AJUSTES_PUBLICOS = ['negocioNombre', 'negocioBajada', 'negocioUbicacion', 'instagram', 'whatsapp',
+var AJUSTES_PUBLICOS = ['negocioNombre', 'negocioBajada', 'negocioUbicacion', 'instagram', 'whatsapp', 'seccionDulces',
   'temporadaActiva', 'temporadaNombre', 'disenoEspecialActivo', 'maxSabores', 'ingredientesIncluidos', 'maxIngredientes', 'mezclaSiempre', 'abonoPct', 'diasMinimos', 'fechasBloqueadas', 'condiciones'];
 
 // Propuesta inicial, ordenada por cercanía a Peñalolén. Se edita desde el administrador.
@@ -710,7 +711,7 @@ function calcularPedido(cat, pedido, hoy) {
     error(campo, 'Revisa las cantidades: deben ir de 1 a 99.');
     return false;
   }
-  var medidas = { unidad: 'unidad', pack3: 'pack de 3', docena: 'docena', ciento: 'ciento' };
+  var medidas = { unidad: 'unidad', pack3: 'bolsita de 3', docena: 'docena', ciento: 'ciento' };
   lista(p.caja).forEach(function (c) {
     var i = c && buscar(cat.caja, c.id);
     if (!sirve(i, 'caja') || !cantidad(c.cantidad, 'caja')) return;

@@ -5,7 +5,7 @@
   const LLAVE = "deliciasFranPedido";
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
   const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
-  const MEDIDAS = { unidad: "Unidad", pack3: "Pack de 3", docena: "Docena", ciento: "Ciento" };
+  const MEDIDAS = { unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento" };
   const OTRA = "__otra";
 
   let C = null, leido = 0, vista = "catalogo", nivel = "", mostrarErrores = false, fotoEspecial = null;
@@ -59,6 +59,7 @@
     return fuera;
   }
 
+  const nombreDulces = () => C.ajustes.seccionDulces || "Cuchuflí y dulces";
   const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const comunas = () => [...C.zonas.flatMap(z => z.comunas.map(c => ({ nombre: c, valor: z.precios.valor }))), ...C.comunasConvenir.map(c => ({ nombre: c, valor: null }))]
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
@@ -97,7 +98,7 @@
     const y = scrollY, foco = document.activeElement && document.activeElement.id;
     const k = calculo();
     const conTorta = C.moldes.length > 0, conCaja = C.caja.length > 0, conProductos = C.productos.length > 0;
-    const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Armar torta"], conCaja && ["caja", "Armar caja"]].filter(Boolean);
+    const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Armar torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
     if (vista !== "pedido" && pestanas.length && !pestanas.some(p => p[0] === vista)) vista = pestanas[0][0];
 
     let cuerpo;
@@ -286,7 +287,7 @@
 
   /* ---------- Armar caja ---------- */
   function verCaja() {
-    return [h("div", { class: "bloque" }, h("h1", {}, "Arma tu caja"), h("p", { class: "suave" }, "Combina lo que quieras. El total se suma solo.")),
+    return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), h("p", { class: "suave" }, (C.caja.every(i => i.tipo === "cuchufli") ? "Elige por unidad o en bolsita de 3. " : "Combina lo que quieras. ") + "El total se suma solo.")),
       Object.keys(TIPOS_CAJA).map(tipo => {
         const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
         return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
@@ -303,7 +304,7 @@
   function errorTelefono() { const n = datos.telefono.replace(/\D/g, ""); return /^(56)?9\d{8}$/.test(n) ? "" : "Escribe un celular chileno, por ejemplo +56 9 y ocho números."; }
 
   function verPedido(k) {
-    if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta, arma una caja o agrega productos del catálogo."));
+    if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta, dulces o productos del catálogo."));
     const e = P.entrega, a = C.ajustes;
     const falta = (...campos) => mostrarErrores && k.errores.filter(x => campos.includes(x.campo)).map(x => h("p", { class: "falta", role: "alert" }, x.texto));
     const linea = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, montoLinea(l)));

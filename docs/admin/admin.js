@@ -102,7 +102,7 @@
 
   const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
-  const VARIANTES = { unico: "Precio", unidad: "Unidad", pack3: "Pack de 3", docena: "Docena", ciento: "Ciento", valor: "Valor del despacho", adicional: "Ingrediente adicional" };
+  const VARIANTES = { unico: "Precio", unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento", valor: "Valor del despacho", adicional: "Ingrediente adicional" };
   const FAMILIAS = { clasico: "Clásico", fruta: "Fruta", crema: "Crema", mermelada: "Mermelada" };
   const nombreVariante = v => VARIANTES[v] || (D.moldes.find(m => m.id === v) || {}).nombre || "";
   const porCampo = (ent, campo, nombres) => Object.keys(nombres).map(k => ({ titulo: nombres[k], items: D[ent].filter(i => i[campo] === k), nuevo: { [campo]: k } }));
@@ -194,7 +194,7 @@
   }
 
   /* ---------- Editor ---------- */
-  const TITULOS = { categorias: "categoría", productos: "producto", tipos: "torta", moldes: "tamaño", caja: "producto de caja", disenos: "diseño", zonas: "zona" };
+  const TITULOS = { categorias: "categoría", productos: "producto", tipos: "torta", moldes: "tamaño", caja: "dulce", disenos: "diseño", zonas: "zona" };
   const campo = (texto, control, ayuda) => h("label", { class: "campo" }, texto, ayuda && h("span", { class: "suave" }, ayuda), control);
   const elegir = (opciones, valor) => h("select", {}, Object.entries(opciones).map(([k, t]) => { const o = h("option", { value: k }, t); o.selected = k === valor; return o; }));
   const casilla = (texto, si) => { const c = h("input", { type: "checkbox", checked: !!si }); return { nodo: h("label", { class: "casilla" }, c, texto), get valor() { return c.checked; } }; };
@@ -566,7 +566,8 @@
     return h("div", { class: "pagina" },
       falta.length > 0 && h("p", { class: "nota" }, "Falta completar: " + falta.join(", ") + "."),
       formulario("Negocio y contacto", a.negocioNombre, [c("negocioNombre", "Nombre"), c("negocioBajada", "Bajada"), c("negocioUbicacion", "Ubicación"),
-        c("whatsapp", "WhatsApp que recibe los pedidos", { type: "tel" }, "Celular chileno, por ejemplo +56 9 y ocho números."), c("instagram", "Usuario de Instagram", { autocapitalize: "none" })], "logoFotoId"),
+        c("whatsapp", "WhatsApp que recibe los pedidos", { type: "tel" }, "Celular chileno, por ejemplo +56 9 y ocho números."), c("instagram", "Usuario de Instagram", { autocapitalize: "none" }),
+        c("seccionDulces", "Nombre de la sección de cuchuflí, galletas y alfajores", {}, "Así la ve el cliente en el menú.")], "logoFotoId"),
       formulario("Datos bancarios y abono", a.banco || "Sin completar", [c("banco", "Banco"), c("tipoCuenta", "Tipo de cuenta"), c("numeroCuenta", "Número de cuenta", entero), c("rut", "RUT"), c("titular", "Titular"), c("correo", "Correo", { type: "email" }), c("abonoPct", "Abono (% del total)", entero)]),
       seccion("Zonas de despacho", "zonas", "Agregar zona", [{ items: D.zonas, nuevo: {} }]),
       formulario("Armado de torta", "El cliente elige " + (a.maxSabores || 1) + (a.maxSabores > 1 ? " sabores" : " sabor"), [c("maxSabores", "Sabores de la casa que puede elegir por torta", entero, "Vacío: uno."),
