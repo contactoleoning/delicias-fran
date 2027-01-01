@@ -187,3 +187,19 @@ fieldset > .suave { margin-top: -6px; }
   .datos { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 }
 .inicio:has(~ .flotante) > :last-child { padding-bottom: 120px; }
+
+/* Enviar pedido: al pasar el mouse se pone verde y el agua se mueve dentro del botón */
+#enviar { position: relative; isolation: isolate; overflow: hidden; min-height: 56px; font-size: 16px; transition: background-color .35s ease-out, border-color .35s ease-out; }
+#enviar::before, #enviar::after { content: ""; position: absolute; z-index: -1; inset: 0 -240px 0 0; background: url(ondas.svg) repeat-x 0 100% / 240px 100%; opacity: 0; transform: translateY(40%); transition: opacity .45s ease-out; animation: ondas 3.2s linear infinite paused; }
+#enviar::after { background-position-x: 90px; animation-duration: 5s; animation-direction: reverse; }
+@keyframes ondas { from { transform: translate(0, var(--baja, 22%)); } to { transform: translate(-240px, var(--baja, 22%)); } }
+#enviar::after { --baja: 38%; }
+@media (hover: hover) {
+  #enviar:hover:not(:disabled) { background: #17693a; border-color: #17693a; }
+  #enviar:hover:not(:disabled)::before { opacity: .13; animation-play-state: running; }
+  #enviar:hover:not(:disabled)::after { opacity: .18; animation-play-state: running; }
+}
+#enviar:is(:active, :focus-visible):not(:disabled) { background: #17693a; border-color: #17693a; }
+#enviar:is(:active, :focus-visible):not(:disabled)::before { opacity: .13; animation-play-state: running; }
+#enviar:is(:active, :focus-visible):not(:disabled)::after { opacity: .18; animation-play-state: running; }
+@media (prefers-reduced-motion: reduce) { #enviar::before, #enviar::after { animation: none; transform: translateY(var(--baja, 22%)); } }

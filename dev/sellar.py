@@ -8,7 +8,7 @@ limpiar = lambda t: re.sub(r'(\.(?:js|css))\?v=\w+', r'\1', re.sub(r'<meta name=
 
 suma = hashlib.sha256()
 for f in sorted(DOCS.rglob("*")):
-    if f.suffix in (".js", ".css"): suma.update(f.read_bytes())
+    if f.suffix in (".js", ".css", ".svg"): suma.update(f.read_bytes())
 for p in PAGINAS: suma.update(limpiar(p.read_text("utf8")).encode())
 sello = suma.hexdigest()[:10]
 
