@@ -4,6 +4,8 @@
 .barra > div { flex-direction: column; gap: 14px; padding: calc(24px + env(safe-area-inset-top)) 16px 18px; }
 .barra img { width: min(420px, 88%); max-width: none; height: auto; max-height: 130px; }
 .barra a.insta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rosa); border-radius: 99px; background: #fff; color: var(--rosa-texto); font: 600 14px var(--titulo); text-decoration: none; }
+/* En la página del cliente los botones principales son burdeo. */
+.principal { background: var(--rosa-texto); border-color: var(--rosa-texto); }
 .pagina { padding-bottom: 120px; gap: 24px; }
 .bloque { display: grid; gap: 12px; }
 .temporada { background: var(--rosa-claro); border-radius: 16px; padding: 16px; }
@@ -97,7 +99,7 @@ fieldset > .suave { margin-top: -6px; }
 @media (max-width: 340px) { .opciones.dos-col { grid-template-columns: 1fr; } }
 .parrafos { white-space: pre-line; overflow-wrap: anywhere; }
 .boton-verde { display: grid; place-items: center; min-height: 48px; padding: 0 16px; border-radius: 8px; background: var(--verde); color: #fff; font: 600 15px var(--titulo); text-decoration: none; text-align: center; }
-.principal-suave { background: var(--tinta); color: #fff; border-color: var(--tinta); width: 100%; }
+.principal-suave { background: var(--rosa-texto); color: #fff; border-color: var(--rosa-texto); width: 100%; }
 .enviado { padding-bottom: 48px; }
 .bloque-texto { display: block; }
 /* Tortas: tres cuadrados por fila; en celulares muy angostos, dos */
@@ -189,7 +191,7 @@ fieldset > .suave { margin-top: -6px; }
 .inicio:has(~ .flotante) > :last-child { padding-bottom: 120px; }
 
 /* Enviar pedido: burdeo como el botón Entrar; al pasar el mouse se pone verde y el agua se mueve dentro del botón */
-#enviar { background: var(--rosa-texto); border-color: var(--rosa-texto); position: relative; isolation: isolate; overflow: hidden; min-height: 56px; font-size: 16px; transition: background-color .35s ease-out, border-color .35s ease-out; }
+#enviar { position: relative; isolation: isolate; overflow: hidden; min-height: 56px; font-size: 16px; transition: background-color .35s ease-out, border-color .35s ease-out; }
 #enviar::before, #enviar::after { content: ""; position: absolute; z-index: -1; inset: 0 -240px 0 0; background: url(ondas.svg) repeat-x 0 100% / 240px 100%; opacity: 0; transform: translateY(40%); transition: opacity .45s ease-out; animation: ondas 3.2s linear infinite paused; }
 #enviar::after { background-position-x: 90px; animation-duration: 5s; animation-direction: reverse; }
 @keyframes ondas { from { transform: translate(0, var(--baja, 22%)); } to { transform: translate(-240px, var(--baja, 22%)); } }
