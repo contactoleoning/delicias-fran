@@ -69,7 +69,7 @@ window.PORTADA = (() => {
 
   /* ---------- Secuencia ---------- */
   let lista = false, tocado = false, abriendo = false, reloj = 0, segundero = 0, quedan = SEGUNDOS;
-  const pista = portada.querySelector(".pista [role=status]"), cuenta = portada.querySelector(".cuenta");
+  const pista = portada.querySelector(".pista"); // solo avisa si el catálogo aún no llega
   const onda = () => { if (document.hidden) return; gota(15, 165); setTimeout(() => gota(10, 85), 190); };
   function abrirYa() {
     if (abriendo) return;
@@ -96,14 +96,11 @@ window.PORTADA = (() => {
     if (abriendo || tocado) return;
     tocado = true;
     clearInterval(segundero);
-    cuenta.textContent = "";
-    if (lista) { pista.textContent = ""; abrirYa(); } else { onda(); pista.textContent = "Cargando…"; }
+    if (lista) abrirYa(); else { onda(); pista.textContent = "Cargando…"; }
   }
   function contar() {
-    const ver = () => { cuenta.textContent = " en " + quedan + (quedan === 1 ? " segundo" : " segundos"); };
-    ver();
-    // Si la persona está mirando otra pestaña, la cuenta espera.
-    segundero = setInterval(() => { if (document.hidden) return; quedan--; if (quedan > 0) ver(); else entrar(); }, 1000);
+    // No se muestra. Si la persona está mirando otra pestaña, la cuenta espera.
+    segundero = setInterval(() => { if (!document.hidden && --quedan <= 0) entrar(); }, 1000);
   }
   // Todo parte cuando el logo está en pantalla: con internet lento no se pierde el comienzo.
   function empezar(t) {
