@@ -84,13 +84,19 @@ fieldset > .suave { margin-top: -6px; }
 #agua.se-va { opacity: 0; }
 #portada { position: fixed; inset: 0; z-index: 21; display: grid; place-items: center; padding: 24px; transition: opacity 1.6s ease-in-out; }
 #portada.se-va { opacity: 0; pointer-events: none; }
-#portada button { max-width: 100%; padding: 8px; border: 1px solid #d9c1c3; border-radius: 999px; background: #fff; opacity: 0; transition: transform .15s ease-out, opacity .7s ease-out; }
-#portada.llega button { opacity: 1; }
-#portada p { position: absolute; inset: calc(50% + 100px) 0 auto; text-align: center; color: var(--tinta-suave); opacity: 0; transition: opacity 1s ease-out 1s; }
-#portada.llega p { opacity: 1; }
+.saludo { display: grid; justify-items: center; gap: 22px; max-width: 100%; text-align: center; }
+#portada p { transition: opacity 1s ease-out; }
+.saludo > * { opacity: 0; }
+#portada.llega .saludo > * { opacity: 1; }
+#portada .hola { font: 700 clamp(28px, 7.5vw, 44px)/1.15 var(--titulo); color: var(--rosa-texto); text-wrap: balance; }
+#portada button { transition: transform .15s ease-out, opacity .7s ease-out; }
 #portada button:active { transform: scale(.96); }
-#portada span { display: block; padding: 36px 30px; border-radius: 999px; background: var(--rosa-claro); }
+#portada .logo { max-width: 100%; padding: 8px; border: 1px solid #d9c1c3; border-radius: 999px; background: #fff; }
+#portada .logo span { display: block; padding: 36px 30px; border-radius: 999px; background: var(--rosa-claro); }
 #portada img { display: block; width: 240px; max-width: 100%; height: auto; }
+#portada .pasar { min-width: min(280px, 100%); min-height: 64px; padding: 0 40px; border: 0; border-radius: 999px; background: var(--rosa-texto); color: #fff; font-size: 24px; }
+#portada .pista { min-height: 27px; font-size: 18px; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+@media (max-height: 480px) { .saludo { gap: 10px; } #portada .logo span { padding: 14px 26px; } #portada img { width: 180px; } #portada .pasar { min-height: 52px; } }
 .con-portada { overflow: hidden; }
 .con-portada #app { opacity: 0; }
 /* El menú se descubre desde el logo hacia afuera, siguiendo la onda. */

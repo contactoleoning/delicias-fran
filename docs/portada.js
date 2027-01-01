@@ -1,5 +1,6 @@
 "use strict";
-// Bienvenida: logo al centro y ondas de agua. Se queda así hasta que tocan el logo; ahí el menú aparece lento, detrás de la onda.
+// Bienvenida: saludo, logo y ondas de agua. Se entra con el botón, con el logo o esperando: a los pocos segundos se abre sola.
+// El menú aparece lento, detrás de la onda.
 window.PORTADA = (() => {
   const raiz = document.documentElement, portada = document.getElementById("portada"), agua = document.getElementById("agua"), app = document.getElementById("app");
   const nada = { abrir() {} };
@@ -8,7 +9,8 @@ window.PORTADA = (() => {
   if (saltar) { portada.remove(); agua.remove(); return nada; }
 
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const logo = portada.querySelector("button"), foto = logo.querySelector("img");
+  const SEGUNDOS = 7; // tiempo para leer antes de entrar solo
+  const logo = portada.querySelector(".logo"), pasar = portada.querySelector(".pasar"), foto = logo.querySelector("img");
   raiz.classList.add("con-portada");
   app.inert = true;
 
@@ -66,18 +68,19 @@ window.PORTADA = (() => {
   }
 
   /* ---------- Secuencia ---------- */
-  let lista = false, tocado = false, abriendo = false, reloj = 0;
-  const pista = portada.querySelector("p");
+  let lista = false, tocado = false, abriendo = false, reloj = 0, segundero = 0, quedan = SEGUNDOS;
+  const pista = portada.querySelector(".pista [role=status]"), cuenta = portada.querySelector(".cuenta");
   const onda = () => { if (document.hidden) return; gota(15, 165); setTimeout(() => gota(10, 85), 190); };
   function abrirYa() {
     if (abriendo) return;
     abriendo = true;
-    clearInterval(reloj);
+    clearInterval(reloj); clearInterval(segundero);
     onda();
     const espera = quieto ? 0 : 1300; // la onda sale primero; después asoma el menú
     setTimeout(() => portada.classList.add("se-va"), quieto ? 0 : 600);
     setTimeout(() => {
-      app.style.setProperty("--centro", scrollY + innerHeight / 2 + "px");
+      const c = logo.getBoundingClientRect();
+      app.style.setProperty("--centro", scrollY + c.top + c.height / 2 + "px");
       raiz.classList.add("abre");
     }, espera);
     setTimeout(() => { app.inert = false; }, espera + 1200); // un segundo toque no elige algo que aún no se ve
@@ -89,19 +92,34 @@ window.PORTADA = (() => {
       portada.remove(); agua.remove();
     }, espera + 4800);
   }
+  function entrar() {
+    if (abriendo || tocado) return;
+    tocado = true;
+    clearInterval(segundero);
+    cuenta.textContent = "";
+    if (lista) { pista.textContent = ""; abrirYa(); } else { onda(); pista.textContent = "Cargando…"; }
+  }
+  function contar() {
+    const ver = () => { cuenta.textContent = " en " + quedan + (quedan === 1 ? " segundo" : " segundos"); };
+    ver();
+    // Si la persona está mirando otra pestaña, la cuenta espera.
+    segundero = setInterval(() => { if (document.hidden) return; quedan--; if (quedan > 0) ver(); else entrar(); }, 1000);
+  }
   // Todo parte cuando el logo está en pantalla: con internet lento no se pierde el comienzo.
   function empezar(t) {
     portada.classList.add("llega");
+    contar();
     if (quieto) return;
     medir();
     addEventListener("resize", medir);
     previo = t; cuadro(t);
     setTimeout(() => { if (!abriendo) gota(12, 90); }, 250);
-    reloj = setInterval(onda, 2800); // el agua sigue mientras nadie toque el logo
+    reloj = setInterval(onda, 2800); // el agua sigue hasta entrar
   }
   const logoListo = () => requestAnimationFrame(() => requestAnimationFrame(empezar));
   if (foto.complete) logoListo(); else { foto.onload = foto.onerror = logoListo; }
-  logo.addEventListener("click", () => { if (abriendo || tocado) return; tocado = true; if (lista) abrirYa(); else { onda(); pista.textContent = "Cargando…"; } });
+  logo.addEventListener("click", entrar);
+  pasar.addEventListener("click", entrar);
 
-  return { /** El menú ya está dibujado: se puede mostrar cuando toquen el logo. */ abrir() { lista = true; if (tocado) abrirYa(); } };
+  return { /** El menú ya está dibujado: se puede mostrar apenas entren. */ abrir() { lista = true; if (tocado) abrirYa(); } };
 })();
