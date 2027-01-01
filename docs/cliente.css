@@ -18,8 +18,13 @@
 .precio-grande { font: 600 16px var(--titulo); }
 .producto.pausado .marco img.lista { opacity: .45; }
 
-.contador { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; border: 1px solid var(--tinta); border-radius: 8px; text-align: center; font: 600 16px var(--titulo); }
-.contador button { border: 0; padding: 0; font-size: 20px; background: none; min-height: 42px; }
+.contador { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+.contador.con { border-color: var(--rosa-fuerte); background: var(--rosa-claro); }
+.contador button { border: 0; border-radius: 0; padding: 0; font-size: 24px; background: none; min-height: 48px; }
+.contador input:not([type=checkbox]):not([type=radio]):not([type=file]) { min-height: 48px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; text-align: center; font: 600 18px var(--titulo); font-variant-numeric: tabular-nums; }
+.contador :focus-visible { outline-offset: -3px; }
+.forma { display: grid; gap: 10px; margin: 10px 0 16px; }
+.forma .pestanas button { min-height: 52px; font-size: 16px; }
 
 .entradas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .entradas button { min-height: 72px; font-size: 16px; }
@@ -50,7 +55,7 @@ fieldset > .suave { margin-top: -6px; }
 
 .caja-item > div:not(.marco) { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .caja-item > .marco { width: 84px; height: 84px; border-radius: 10px; flex: none; }
-.medida { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 12px; }
+.medida { display: grid; grid-template-columns: 1fr 148px; align-items: center; gap: 12px; }
 
 .linea { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
 .linea span:first-child { min-width: 0; overflow-wrap: anywhere; }

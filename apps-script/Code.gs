@@ -714,8 +714,8 @@ function calcularPedido(cat, pedido, hoy) {
 
   // Caja y productos
   function cantidad(n, campo) {
-    if (typeof n === 'number' && n % 1 === 0 && n >= 1 && n <= 99) return true;
-    error(campo, 'Revisa las cantidades: deben ir de 1 a 99.');
+    if (typeof n === 'number' && n % 1 === 0 && n >= 1 && n <= 999) return true;
+    error(campo, 'Revisa las cantidades: deben ir de 1 a 999.');
     return false;
   }
   var medidas = { unidad: 'unidad', pack3: 'bolsita de 3', docena: 'docena', ciento: 'ciento' };

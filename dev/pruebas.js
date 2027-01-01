@@ -126,6 +126,7 @@ api('guardarAjustes', { valores: { abonoPct: 50, diasMinimos: 3, fechasBloqueada
 // El catálogo muestra también los productos sin precio, pero no se pueden comprar.
 var SP = guardar('productos', { nombre: 'SP', categoriaId: cat }).id;
 es('producto sin precio a la vista', [de('productos', SP).motivoOculto, publico().productos.filter(p => p.id === SP).map(p => p.precios)], ['', [{}]]);
+es('cantidades hasta 999', [999, 1000, 0].map(n => calcularPedido(publico(), { caja: [{ id: C, variante: 'unidad', cantidad: n }] }, hoy_()).errores.some(e => e.campo === 'caja')), [false, true, true]);
 es('producto sin precio no se vende', (c => [c.errores.map(e => e.campo).filter(x => x !== 'fecha'), c.lineas.filter(l => l.grupo === 'productos').length])(calcularPedido(publico(), { productos: [{ id: SP, cantidad: 1 }] }, hoy_())), [['productos'], 0]);
 api('eliminar', { entidad: 'productos', id: SP });
 var F = '2030-01-10', coti = pedido => calcularPedido(publico(), pedido, hoy_());
@@ -144,7 +145,7 @@ es('extra sin precio no se muestra', [guardar('opciones', { nombre: 'X0', grupo:
 es('sabor obligatorio', campos(coti({ torta: torta({ opciones: [] }), fecha: F })), ['sabor']);
 es('torta incompleta', campos(coti({ torta: { tipoId: T }, fecha: F })), ['molde']);
 es('precio enviado por el cliente se ignora', coti({ productos: [{ id: P, cantidad: 1, precio: 1, precios: { unico: 1 } }], total: 1, fecha: F }).total, 2500);
-[0, -1, 1.5, 100, '2', null].forEach(n => es('cantidad inválida ' + n, coti({ productos: [{ id: P, cantidad: n }], fecha: F }).errores.length > 0, true));
+[0, -1, 1.5, 1000, '2', null].forEach(n => es('cantidad inválida ' + n, coti({ productos: [{ id: P, cantidad: n }], fecha: F }).errores.length > 0, true));
 es('variante inventada', campos(coti({ caja: [{ id: C, variante: 'constructor', cantidad: 1 }], fecha: F })), ['caja']);
 es('ids raros', coti({ productos: [null, { id: '__proto__', cantidad: 1 }], caja: 'x', torta: 5, fecha: F }).errores.length, 2);
 es('vacío', [campos(coti({ fecha: F })), campos(coti(null))], [['pedido'], ['pedido', 'fecha']]);

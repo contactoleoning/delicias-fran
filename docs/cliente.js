@@ -88,11 +88,17 @@
   const hayAlgo = () => { const t = P.torta; return !!(t.moldeId || t.tipoId || t.opciones.length || t.disenoId || Object.keys(P.productos).length || Object.keys(P.caja).length); };
 
   /* ---------- Dibujo ---------- */
-  function cambiar(fn) {
-    fn();
+  function guardar() {
     intento = ""; // pedido distinto: ya no es un reintento
     try { sessionStorage.setItem(LLAVE, JSON.stringify(P)); } catch (e) { /* sin almacenamiento: sigue igual */ }
-    pintar();
+  }
+  function cambiar(fn) { fn(); guardar(); pintar(); }
+  /** Actualiza solo los totales, sin tocar lo que la persona está escribiendo. */
+  function refrescar() {
+    const antes = app.querySelector(".flotante"), ahora = barraPedido(calculo());
+    if (antes && ahora) antes.replaceWith(ahora); else if (antes) antes.remove(); else if (ahora) app.append(ahora);
+    const r = document.getElementById("resumen-cuchufli");
+    if (r) r.textContent = resumenCuchufli();
   }
   let ultima = "";
   /** Cambia de sección. Con ancla, baja hasta esa parte. */
@@ -109,6 +115,11 @@
       h("img", { src: logoAncho || "logo-letras.png", width: 1212, height: 291, alt: [a.negocioNombre, a.negocioBajada].filter(Boolean).join(", ") }),
       a.instagram && h("a", { class: "insta", href: "https://instagram.com/" + encodeURIComponent(a.instagram), target: "_blank", rel: "noopener noreferrer" }, "Instagram")));
   }
+
+  const barraPedido = k => vista !== "pedido" && hayAlgo() && h("div", { class: "flotante" }, h("div", {},
+      vista === "catalogo" || vista === "inicio" ? h("span", { class: "suave" }, "Tienes un pedido empezado")
+        : h("div", {}, h("span", { class: "suave" }, "Total hasta ahora"), h("strong", { "aria-live": "polite" }, pesos(k.total))),
+      h("button", { id: "ver-pedido", class: "principal", onclick: () => ir("pedido") }, "Ver pedido")));
 
   function pintar() {
     if (llave) { pintarEnviado(); return; }
@@ -130,10 +141,7 @@
           : pestanas.length > 1 && h("nav", { class: "pestanas" + (pestanas.length === 3 ? " tres" : pestanas.length === 4 ? " cuatro" : ""), role: "tablist", "aria-label": "Secciones" },
             pestanas.map(([id, t]) => h("button", { id: "tab-" + id, role: "tab", "aria-selected": String(vista === id), onclick: () => ir(id) }, t))),
         cuerpo),
-      vista !== "pedido" && hayAlgo() && h("div", { class: "flotante" }, h("div", {},
-        vista === "catalogo" || vista === "inicio" ? h("span", { class: "suave" }, "Tienes un pedido empezado")
-          : h("div", {}, h("span", { class: "suave" }, "Total hasta ahora"), h("strong", { "aria-live": "polite" }, pesos(k.total))),
-        h("button", { id: "ver-pedido", class: "principal", onclick: () => ir("pedido") }, "Ver pedido")))
+      barraPedido(k)
     ].filter(Boolean));
     scrollTo(0, y);
     if (foco) { const e = document.getElementById(foco); if (e) e.focus({ preventScroll: true }); }
@@ -167,12 +175,19 @@
   }
   const imagen = (i, texto) => h("div", { class: "marco" }, i.fotoUrl ? fotoCentrada(i.fotoUrl, texto || i.nombre) : "Sin foto");
 
-  function contador(id, nombre, n, poner, texto) {
-    if (!n) return h("button", { id: id + "-mas", "aria-label": "Agregar " + nombre, onclick: () => cambiar(() => poner(1)) }, texto || "Agregar");
-    return h("div", { class: "contador" },
-      h("button", { id: id + "-menos", "aria-label": "Quitar uno: " + nombre, onclick: () => cambiar(() => poner(n - 1)) }, "−"),
-      h("span", { "aria-live": "polite" }, String(n)),
-      h("button", { id: id + "-mas", "aria-label": "Agregar otro: " + nombre, disabled: n >= 99, onclick: () => cambiar(() => poner(n + 1)) }, "+"));
+  /** Contador con número: se escribe la cantidad o se usa − y +. Escribir no redibuja la página, así no se pierde el toque siguiente. */
+  const MAXIMO = 999;
+  function contador(id, nombre, donde, clave) {
+    const poner = ponerEn(donde, clave), cuanto = () => donde[clave] || 0;
+    const numero = h("input", { id: id + "-n", type: "text", inputmode: "numeric", pattern: "[0-9]*", maxlength: 3, autocomplete: "off", value: String(cuanto()), "aria-label": "Cantidad de " + nombre,
+      onfocus: () => numero.select(),
+      oninput: () => { numero.value = numero.value.replace(/\D/g, ""); poner(Number(numero.value)); menos.disabled = !cuanto(); mas.disabled = cuanto() >= MAXIMO; caja.classList.toggle("con", cuanto() > 0); guardar(); refrescar(); },
+      onblur: () => { numero.value = String(cuanto()); },
+      onkeydown: ev => { if (ev.key === "Enter") numero.blur(); } });
+    const menos = h("button", { type: "button", id: id + "-menos", "aria-label": "Quitar uno: " + nombre, disabled: !cuanto(), onclick: () => cambiar(() => poner(cuanto() - 1)) }, "−");
+    const mas = h("button", { type: "button", id: id + "-mas", "aria-label": "Agregar uno: " + nombre, disabled: cuanto() >= MAXIMO, onclick: () => cambiar(() => poner(cuanto() + 1)) }, "+");
+    const caja = h("div", { class: "contador" + (cuanto() ? " con" : ""), role: "group", "aria-label": nombre }, menos, numero, mas);
+    return caja;
   }
   const ponerEn = (donde, k) => n => { if (n > 0) donde[k] = n; else delete donde[k]; };
 
@@ -231,7 +246,7 @@
     imagen(p), h("h3", {}, p.nombre), p.descripcion && h("p", { class: "suave" }, p.descripcion), ...resto,
     p.noDisponible && h("span", {}, h("span", { class: "chip pausa" }, "No disponible")));
   const enVenta = p => ficha(p, h("p", { class: "precio-grande num" }, pesos(p.precios.unico)),
-    !p.noDisponible && contador("p-" + p.id, p.nombre, P.productos[p.id], ponerEn(P.productos, p.id)));
+    !p.noDisponible && contador("p-" + p.id, p.nombre, P.productos, p.id));
 
   // En el orden que se le da en el administrador, con o sin precio.
   function verCatalogo() {
@@ -394,17 +409,41 @@
   }
 
   /* ---------- Armar caja ---------- */
+  // El cuchuflí se vende en bolsitas de 3; suelto, para cantidades especiales. Se elige una forma y cada sabor muestra un solo contador.
+  let forma = "pack3";
+  const FORMAS = { pack3: ["En bolsitas de 3", "Cada bolsita trae 3 cuchuflí del mismo sabor."], unidad: ["Por unidad", "Para cantidades especiales: escribe cuántos cuchuflí quieres de cada sabor."] };
+  const plural = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+  const sueltos = n => plural(n, "suelto", "sueltos"), bolsitas = n => plural(n, "bolsita", "bolsitas");
+  const cuchuflies = () => C.caja.filter(i => i.tipo === "cuchufli");
+  function resumenCuchufli() {
+    const suma = v => cuchuflies().reduce((t, i) => t + (P.caja[i.id + "|" + v] || 0), 0), b = suma("pack3"), u = suma("unidad");
+    return b || u ? "Llevas " + (b * 3 + u) + " cuchuflí: " + [b && bolsitas(b), u && sueltos(u)].filter(Boolean).join(" y ") + "." : "Aún no agregas cuchuflí."; // siempre hay texto: así los botones no se mueven
+  }
+
   function verCaja() {
-    return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), C.caja.length > 0 && h("p", { class: "suave" }, (C.caja.every(i => i.tipo === "cuchufli") ? "Elige por unidad o en bolsita de 3. " : "Combina lo que quieras. ") + "El total se suma solo.")),
+    const medida = (i, v) => h("div", { class: "medida" },
+      h("span", {}, MEDIDAS[v] + " ", h("strong", { class: "num" }, pesos(i.precios[v]))),
+      contador("c-" + i.id + "-" + v, i.nombre + ", " + MEDIDAS[v].toLowerCase(), P.caja, i.id + "|" + v));
+    const elegirForma = cuchuflies().some(i => tiene(i, "pack3")) && cuchuflies().some(i => tiene(i, "unidad"));
+    const medidas = i => {
+      const todas = Object.keys(MEDIDAS).filter(v => tiene(i, v));
+      if (i.tipo !== "cuchufli" || !elegirForma) return todas.map(v => medida(i, v));
+      const otra = forma === "pack3" ? "unidad" : "pack3", lleva = P.caja[i.id + "|" + otra];
+      return [tiene(i, forma) ? medida(i, forma) : h("p", { class: "suave" }, forma === "pack3" ? "Este sabor se vende solo por unidad." : "Este sabor se vende solo en bolsitas."),
+        lleva && h("p", { class: "suave" }, "También llevas " + (otra === "pack3" ? bolsitas(lleva) : sueltos(lleva)) + ".")];
+    };
+    return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), C.caja.length > 0 && h("p", { class: "suave" }, "Elige cuántos quieres de cada uno. El total se suma solo.")),
       Object.keys(TIPOS_CAJA).map(tipo => {
         const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
-        return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]), items.map(i => h("article", { class: "caja-item" },
-          i.fotoUrl && imagen(i),
-          h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
-            i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible"))
-              : Object.keys(MEDIDAS).filter(v => tiene(i, v)).map(v => h("div", { class: "medida" },
-                h("span", {}, MEDIDAS[v] + " ", h("strong", { class: "num" }, pesos(i.precios[v]))),
-                contador("c-" + i.id + "-" + v, i.nombre + ", " + MEDIDAS[v].toLowerCase(), P.caja[i.id + "|" + v], ponerEn(P.caja, i.id + "|" + v))))))));
+        return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]),
+          tipo === "cuchufli" && elegirForma && h("div", { class: "forma" },
+            h("div", { class: "pestanas", role: "tablist", "aria-label": "¿Cómo quieres los cuchuflí?" }, Object.keys(FORMAS).map(f => h("button", { type: "button", id: "forma-" + f, role: "tab", "aria-selected": String(f === forma), onclick: () => { forma = f; pintar(); } }, FORMAS[f][0]))),
+            h("p", { class: "suave" }, FORMAS[forma][1]),
+            h("p", { class: "nota", id: "resumen-cuchufli", "aria-live": "polite" }, resumenCuchufli())),
+          items.map(i => h("article", { class: "caja-item" },
+            i.fotoUrl && imagen(i),
+            h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
+              i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible")) : medidas(i)))));
       }), ventaDe("caja")];
   }
 
