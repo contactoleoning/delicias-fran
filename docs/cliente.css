@@ -164,6 +164,11 @@ fieldset > .suave { margin-top: -6px; }
 .heroe + .franja:not(.rosada) { padding-top: 0; }
 .variedades { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; }
 .variedades button { display: grid; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; font-size: 16px; align-content: start; }
+.variedades button { position: relative; transform-origin: 50% 45%; transition: transform .4s cubic-bezier(.2, .9, .3, 1.2); }
+.variedades.viva button { transition: transform .1s ease-out; }
+.variedades button:active { filter: brightness(.94); }
+/* Las fotos crecen sin crear una barra para correr la página hacia el lado. */
+#app { overflow-x: clip; }
 .recorte { display: block; overflow: hidden; border-radius: 12px; }
 .pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; counter-reset: paso; }
 .pasos li { counter-increment: paso; display: grid; grid-template-columns: 44px 1fr; gap: 2px 14px; }
@@ -187,7 +192,7 @@ fieldset > .suave { margin-top: -6px; }
   .heroe-foto { order: 1; }
   .franja { padding: 56px 0; }
   .inicio h2 { font-size: 30px; }
-  .variedades { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; }
+  .variedades { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; margin-top: 10px; }
   .pasos { grid-template-columns: repeat(4, 1fr); gap: 28px; }
   .pasos li { grid-template-columns: 1fr; gap: 8px; align-content: start; }
   .pasos li::before { grid-row: auto; }

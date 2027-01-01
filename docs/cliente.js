@@ -220,6 +220,43 @@
     ir("caja", "dulces");
   }
 
+  const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+  /** Como la barra de un Mac: la foto bajo el mouse crece, las vecinas un poco menos, y todas se corren para hacer espacio. */
+  function barraMac(barra) {
+    const CRECE = .2, fotos = [...barra.children];
+    let x = 0, pedido = 0;
+    const mover = () => {
+      pedido = 0;
+      if (!barra.isConnected) return;
+      const caja = barra.getBoundingClientRect(), px = x - caja.left, base = barra.offsetLeft;
+      const d = fotos.map(f => { const izq = f.offsetLeft - base, an = f.offsetWidth, lejos = Math.abs(px - izq - an / 2) / (an * 1.9); return { izq, an, mas: lejos < 1 ? CRECE * (1 + Math.cos(Math.PI * lejos)) / 2 : 0 }; });
+      // Lo que queda justo bajo el mouse no se mueve; el resto se abre hacia los lados.
+      const ancla = d.reduce((t, e) => t + e.an * e.mas * Math.min(1, Math.max(0, (px - e.izq) / e.an)), 0);
+      let suma = 0;
+      d.forEach((e, n) => {
+        const extra = e.an * e.mas;
+        fotos[n].style.transform = "translateX(" + (suma + extra / 2 - ancla).toFixed(2) + "px) scale(" + (1 + e.mas).toFixed(4) + ")";
+        fotos[n].style.zIndex = String(Math.round(e.mas * 100));
+        suma += extra;
+      });
+    };
+    barra.addEventListener("pointermove", ev => {
+      if (ev.pointerType !== "mouse" || sinMovimiento.matches || fotos.some(f => f.offsetTop !== fotos[0].offsetTop)) return; // solo con mouse y en una sola fila
+      x = ev.clientX; barra.classList.add("viva");
+      if (!pedido) pedido = requestAnimationFrame(mover);
+    });
+    barra.addEventListener("pointerleave", () => { cancelAnimationFrame(pedido); pedido = 0; barra.classList.remove("viva"); fotos.forEach(f => { f.style.transform = ""; f.style.zIndex = ""; }); });
+    return barra;
+  }
+  /** Al elegir una, da un salto antes de abrirse. */
+  function saltar(foto, despues) {
+    if (sinMovimiento.matches || !foto.animate) { despues(); return; }
+    if (foto.dataset.salta) return;
+    foto.dataset.salta = "1";
+    foto.animate({ translate: ["0 0", "0 -22px", "0 0", "0 -7px", "0 0"], easing: ["ease-out", "ease-in", "ease-out", "ease-in"] }, { duration: 460 });
+    setTimeout(() => { if (foto.isConnected) despues(); }, 430);
+  }
+
   function verInicio() {
     const a = C.ajustes, conFoto = C.productos.filter(p => p.fotoUrl), principal = conFoto.find(p => p.id === a.inicioProducto) || conFoto[0];
     const grupos = C.categorias.map(c => ({ c, items: C.productos.filter(p => p.categoriaId === c.id && !p.temporada) })).filter(g => g.items.length);
@@ -242,10 +279,10 @@
             puedePedir && h("button", { id: "ir-torta", class: "principal", onclick: () => ir("torta") }, "Pedir una torta"),
             C.productos.length > 0 && h("button", { id: "ir-catalogo", onclick: () => ir("catalogo") }, TRABAJOS)))),
       grupos.length > 1 && h("section", { class: "franja" }, h("h2", {}, "Lo que hacemos"),
-        h("div", { class: "variedades" }, grupos.map(g => {
+        barraMac(h("div", { class: "variedades" }, grupos.map(g => {
           const p = g.items.find(x => x.fotoUrl && x !== principal) || g.items.find(x => x.fotoUrl) || g.items[0];
-          return h("button", { id: "var-" + g.c.id, onclick: () => comprar(g.c) }, h("span", { class: "recorte" }, imagen(p, "")), h("span", {}, g.c.nombre));
-        }))),
+          return h("button", { id: "var-" + g.c.id, onclick: ev => saltar(ev.currentTarget, () => comprar(g.c)) }, h("span", { class: "recorte" }, imagen(p, "")), h("span", {}, g.c.nombre));
+        })))),
       h("section", { class: "franja rosada" }, h("h2", {}, "Cómo pedir"),
         h("ol", { class: "pasos" }, pasos.map(([t, x]) => h("li", {}, h("h3", {}, t), h("p", {}, x))))),
       (a.horarios || lugares.length > 0) && h("section", { class: "franja datos" },
