@@ -142,6 +142,8 @@ fieldset > .suave { margin-top: -6px; }
   transition: opacity 3.4s ease-in-out, --onda 4.6s cubic-bezier(.35, .1, .5, 1);
 }
 .pestanas button, .titulo-fila h1 { text-wrap: balance; }
+/* Menú principal: cada palabra con mayúscula inicial */
+.pestanas[aria-label="Secciones"] button { text-transform: capitalize; }
 
 /* Inicio: franjas de lado a lado; el contenido llega hasta 1040 px */
 .pagina.ancha { max-width: 1072px; }
