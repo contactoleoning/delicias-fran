@@ -474,7 +474,7 @@
       en_produccion: "tu pedido N° " + p.numero + " ya está en producción.", entregado: "gracias por tu compra. Tu pedido N° " + p.numero + " fue entregado.", anulado: "tu pedido N° " + p.numero + " fue anulado."
     }[p.estado];
     const detalle = ["cotizacion", "recibido"].includes(p.estado) ? ["", ...p.lineas.map(x => "- " + x.texto + ": " + montoLinea(x).toLowerCase()), "", "Total: " + pesos(p.total),
-      p.abono !== null && "Abono (" + p.abonoPct + "%): " + pesos(p.abono), p.abono !== null && "Saldo: " + pesos(p.saldo), cot && p.vence && "Válida hasta el " + dia(p.vence)].filter(x => x !== false && x !== null && x !== "" || x === "") : [];
+      p.abono !== null && "Abono (" + p.abonoPct + "%): " + pesos(p.abono), p.abono !== null && (p.estado === "entregado" ? "Saldo" : "Saldo pendiente") + ": " + pesos(p.saldo), cot && p.vence && "Válida hasta el " + dia(p.vence)].filter(x => x !== false && x !== null && x !== "" || x === "") : [];
     return [saludo + cuerpo, p.fecha && "Entrega: " + dia(p.fecha), ...detalle, l && "", l && "Ver aquí: " + l].filter(x => x !== false && x !== undefined && x !== null).join("\n").trim();
   }
 
@@ -525,7 +525,7 @@
     dlg = abrirDialogo("N° " + p.numero + " " + p.nombre, [
       h("div", {}, chipEstado(p), h("p", {}, p.fecha ? "Entrega: " + dia(p.fecha) : "Sin fecha de entrega"), h("p", { class: "suave" }, "Creado el " + diaDe(p.creado)),
         p.telefono && h("p", {}, "Teléfono: +" + p.telefono), p.direccion && h("p", {}, "Dirección: " + p.direccion), p.mensaje && h("p", { class: "nota" }, "Mensaje: " + p.mensaje)),
-      h("div", {}, lineas, renglon("Total", pesos(p.total), "fuerte"), p.abono !== null && [renglon("Abono (" + p.abonoPct + "%)", pesos(p.abono)), renglon("Saldo", pesos(p.saldo))]),
+      h("div", {}, lineas, renglon("Total", pesos(p.total), "fuerte"), p.abono !== null && [renglon("Abono (" + p.abonoPct + "%)", pesos(p.abono)), renglon(p.estado === "entregado" ? "Saldo" : "Saldo pendiente", pesos(p.saldo))]),
       p.especial && !p.referencia && h("p", { class: "nota" }, "El cliente aún no sube la foto de referencia."),
       (p.referencia || p.comprobantes.length > 0) && h("div", { class: "pila" }, p.referencia && archivo(p.referencia, "Ver foto de referencia"), p.comprobantes.map((c, i) => archivo(c, "Ver comprobante" + (p.comprobantes.length > 1 ? " " + (i + 1) : ""))), caja),
       h("div", { class: "pila" }, botones,

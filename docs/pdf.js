@@ -131,7 +131,7 @@
       lineas: [...p.lineas.filter(l => l.grupo !== "entrega"), ...p.lineas.filter(l => l.grupo === "entrega")].map(l => [l.texto, conv(l)])
         .concat(p.lineas.some(l => l.grupo === "entrega") ? [] : [["Despacho", "No incluido"]]),
       totales: [[p.confirmar.length ? "Total sin lo por convenir" : "Total", pesos(p.total), true, false]]
-        .concat(p.abono === null ? [] : [["Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), false, true], ["Saldo", pesos(p.saldo), false, false]]),
+        .concat(p.abono === null ? [] : [["Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), false, true], [p.estado === "entregado" ? "Saldo" : "Saldo pendiente", pesos(p.saldo), false, false]]),
       secciones: [
         ["Vigencia", p.tipo === "cotizacion" && p.vence ? "Válida hasta el " + dia(p.vence) + "." : ""],
         ["Condiciones", p.condiciones],

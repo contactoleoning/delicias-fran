@@ -483,7 +483,7 @@
     h("div", { class: "linea total" }, h("span", {}, k.confirmar.length ? "Total sin lo por convenir" : "Total"), h("span", { class: "num" }, pesos(k.total))),
     k.abono !== null && !tortaMala(k) && [
       h("div", { class: "linea abono" }, h("span", {}, "Abono para reservar (" + C.ajustes.abonoPct + "%)"), h("span", { class: "num" }, pesos(k.abono))),
-      h("div", { class: "linea" }, h("span", {}, "Saldo"), h("span", { class: "num" }, pesos(k.saldo)))],
+      h("div", { class: "linea" }, h("span", {}, "Saldo pendiente"), h("span", { class: "num" }, pesos(k.saldo)))],
     k.confirmar.length > 0 && h("p", { class: "nota" }, "Falta confirmar " + k.confirmar.join(" y ") + ". No pagas nada hasta que te enviemos el valor final."));
 
   /** Lo elegido, una ficha por cosa: se puede cambiar la cantidad o quitarla. */
@@ -658,7 +658,7 @@
 
       h("section", {}, h("h2", {}, "Detalle"), p.lineas.map(l => fila(l.texto, montoLinea(l))),
         fila(p.confirmar.length ? "Total sin lo por convenir" : "Total", pesos(p.total), "total"),
-        p.abono !== null && [fila("Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), "abono"), fila("Saldo", pesos(p.saldo))],
+        p.abono !== null && [fila("Abono para reservar (" + p.abonoPct + "%)", pesos(p.abono), "abono"), fila(p.estado === "entregado" ? "Saldo" : "Saldo pendiente", pesos(p.saldo))],
         p.mensaje && h("p", { class: "suave parrafos" }, "Mensaje: " + p.mensaje),
         p.tipo === "cotizacion" && p.vence && h("p", { class: "suave" }, "Válida hasta el " + dia(p.vence) + ".")),
       h("button", { id: "pdf", onclick: async ev => {
