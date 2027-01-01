@@ -1,0 +1,16 @@
+# Reglas para Cloudflare Pages. GitHub Pages no usa este archivo.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/version.txt
+  Cache-Control: no-store
+
+# La dirección de prueba no debe salir en Google: solo el dominio propio.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
