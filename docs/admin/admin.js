@@ -100,7 +100,7 @@
     scrollTo(0, y);
   }
 
-  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí", caja_cuchufli: "Cajitas temporadas" };
+  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí", caja_cuchufli: "Cajitas especiales" };
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
   const VARIANTES = { unico: "Precio", unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento", caja: "Precio de la caja", valor: "Valor del despacho", adicional: "Ingrediente adicional" };
   const FAMILIAS = { clasico: "Clásico", fruta: "Fruta", crema: "Crema", mermelada: "Mermelada" };
@@ -233,7 +233,7 @@
         return si.length === casillas.length ? [] : si; // todas marcadas: vale también para las tortas que agregues después
       };
     }
-    const tipoCaja = ent === "caja" && lista("tipo", "Tipo", { galleta: "Galleta", alfajor: "Alfajor", cuchufli: "Cuchuflí", caja_cuchufli: "Cajita temporada" });
+    const tipoCaja = ent === "caja" && lista("tipo", "Tipo", { galleta: "Galleta", alfajor: "Alfajor", cuchufli: "Cuchuflí", caja_cuchufli: "Cajita especial" });
     if (ent === "disenos") lista("nivel", "Nivel", NIVELES);
     if (["productos", "tipos", "caja"].includes(ent)) { const t = h("textarea", { value: i.descripcion || "", maxlength: 3000 }); partes.push(campo("Descripción (opcional)", t)); lee.descripcion = () => t.value; }
 

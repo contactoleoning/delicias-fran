@@ -4,7 +4,7 @@
   const app = document.getElementById("app");
   const LLAVE = "deliciasFranPedido";
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
-  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí", caja_cuchufli: "Cajitas temporadas" };
+  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí", caja_cuchufli: "Cajitas especiales" };
   const MEDIDAS = { unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento", caja: "Caja" };
   const OTRA = "__otra";
 
