@@ -208,6 +208,17 @@
     href: "https://wa.me/" + C.ajustes.whatsapp + "?text=" + encodeURIComponent("Hola, quiero hacer una consulta.") }, texto);
   const enLista = l => l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : l.join("");
 
+  /** De una categoría a donde se compra: las tortas a su sección; el resto a Dulces, con su pestaña abierta. */
+  function comprar(c) {
+    if (seccionDe(c) === "torta") { ir("torta"); return; }
+    if (!C.caja.length && !productosDe("caja").length) { ir("catalogo", "cat-" + c.id); return; }
+    const nombre = simple(c.nombre), igual = Object.keys(TIPOS_CAJA).find(t => simple(TIPOS_CAJA[t]) === nombre);
+    const propia = productosDe("caja").some(p => p.categoriaId === c.id); // tiene su propia pestaña
+    const parecida = [["caja_cuchufli", /\bcaj/], ["cuchufli", /cuchufl/], ["alfajor", /alfajor/], ["galleta", /galleta/]].find(x => x[1].test(nombre));
+    dulce = igual || (propia ? c.id : parecida ? parecida[0] : "");
+    ir("caja", "dulces");
+  }
+
   function verInicio() {
     const a = C.ajustes, conFoto = C.productos.filter(p => p.fotoUrl), principal = conFoto.find(p => p.id === a.inicioProducto) || conFoto[0];
     const grupos = C.categorias.map(c => ({ c, items: C.productos.filter(p => p.categoriaId === c.id && !p.temporada) })).filter(g => g.items.length);
@@ -232,7 +243,7 @@
       grupos.length > 1 && h("section", { class: "franja" }, h("h2", {}, "Lo que hacemos"),
         h("div", { class: "variedades" }, grupos.map(g => {
           const p = g.items.find(x => x.fotoUrl && x !== principal) || g.items.find(x => x.fotoUrl) || g.items[0];
-          return h("button", { id: "var-" + g.c.id, onclick: () => ir("catalogo", "cat-" + g.c.id) }, h("span", { class: "recorte" }, imagen(p, "")), h("span", {}, g.c.nombre));
+          return h("button", { id: "var-" + g.c.id, onclick: () => comprar(g.c) }, h("span", { class: "recorte" }, imagen(p, "")), h("span", {}, g.c.nombre));
         }))),
       h("section", { class: "franja rosada" }, h("h2", {}, "Cómo pedir"),
         h("ol", { class: "pasos" }, pasos.map(([t, x]) => h("li", {}, h("h3", {}, t), h("p", {}, x))))),
@@ -459,7 +470,7 @@
     const tiene1 = x => x.dulces.length || x.productos.length, pestanas = grupos.filter(x => TIPOS_CAJA[x.id] || tiene1(x));
     const g = pestanas.find(x => x.id === dulce) || pestanas.find(tiene1);
     return [
-      h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), h("p", { class: "suave" }, "Elige cuántos quieres de cada uno. El total se suma solo.")),
+      h("div", { class: "bloque", id: "dulces" }, h("h1", {}, nombreDulces()), h("p", { class: "suave" }, "Elige cuántos quieres de cada uno. El total se suma solo.")),
       h("div", { class: "submenu", role: "tablist", "aria-label": "Tipos de dulces" }, pestanas.map(x => h("button", { type: "button", id: "dulce-" + x.id, role: "tab", "aria-selected": String(x === g), onclick: () => { dulce = x.id; pintar(); } }, x.nombre))),
       h("section", {}, h("h2", { class: "oculto" }, g.nombre),
         g.id === "cuchufli" && elegirForma && h("div", { class: "forma" },
