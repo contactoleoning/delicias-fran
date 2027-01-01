@@ -102,3 +102,51 @@ fieldset > .suave { margin-top: -6px; }
   transition: opacity 3.4s ease-in-out, --onda 4.6s cubic-bezier(.35, .1, .5, 1);
 }
 .pestanas button, .titulo-fila h1 { text-wrap: balance; }
+
+/* Inicio: franjas de lado a lado; el contenido llega hasta 1040 px */
+.pagina.inicio { max-width: 1072px; gap: 0; padding-bottom: 0; }
+.inicio .pestanas { width: 100%; max-width: 608px; justify-self: center; margin-bottom: 24px; }
+.inicio h2 { font-size: 24px; line-height: 1.15; }
+.inicio p { font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.heroe { display: grid; gap: 20px; align-items: center; padding-bottom: 40px; }
+.heroe-texto { display: grid; gap: 16px; }
+.heroe h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.08; text-wrap: balance; }
+.heroe .marco { border-radius: 20px; }
+.heroe-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.heroe-botones > * { min-height: 48px; padding: 0 20px; font: 600 16px var(--titulo); }
+.franja { position: relative; padding: 40px 0; display: grid; gap: 20px; }
+.franja.rosada, .franja.oscura { background: var(--rosa-claro); box-shadow: 0 0 0 100vmax var(--rosa-claro); clip-path: inset(0 -100vmax); }
+.franja.oscura { background: var(--rosa-texto); box-shadow: 0 0 0 100vmax var(--rosa-texto); color: #fff; justify-items: start; gap: 12px; }
+.heroe + .franja:not(.rosada) { padding-top: 0; }
+.variedades { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+.variedades button { display: grid; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; font-size: 16px; align-content: start; }
+.recorte { display: block; overflow: hidden; border-radius: 12px; }
+.pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; counter-reset: paso; }
+.pasos li { counter-increment: paso; display: grid; grid-template-columns: 44px 1fr; gap: 2px 14px; }
+.pasos li::before { content: counter(paso); grid-row: span 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--rosa); color: var(--rosa-texto); font: 700 18px var(--titulo); }
+.pasos h3 { font-size: 17px; }
+.lectura { max-width: 65ch; }
+.datos { gap: 32px; }
+.datos > div { display: grid; gap: 10px; align-content: start; }
+.datos summary { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; font: 600 15px var(--titulo); text-decoration: underline; text-underline-offset: 4px; }
+.boton-claro, .boton-borde { display: inline-flex; align-items: center; border-radius: 8px; text-decoration: none; }
+.boton-claro { background: #fff; color: var(--rosa-texto); }
+.boton-borde { border: 1px solid var(--rosa); color: #fff; }
+.franja.oscura :focus-visible { outline-color: #fff; }
+/* Con un número impar en el celular, la última ocupa el ancho y no queda un hueco. */
+@media (max-width: 699px) {
+  .variedades button:last-child:nth-child(odd) { grid-column: span 2; }
+  .variedades button:last-child:nth-child(odd) .marco { margin-block: -25%; }
+}
+@media (min-width: 700px) {
+  .heroe { grid-template-columns: 1fr 1fr; gap: 48px; padding-bottom: 64px; }
+  .heroe-foto { order: 1; }
+  .franja { padding: 56px 0; }
+  .inicio h2 { font-size: 30px; }
+  .variedades { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; }
+  .pasos { grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .pasos li { grid-template-columns: 1fr; gap: 8px; align-content: start; }
+  .pasos li::before { grid-row: auto; }
+  .datos { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+.inicio:has(~ .flotante) > :last-child { padding-bottom: 120px; }

@@ -586,6 +586,12 @@
       formulario("Negocio y contacto", a.negocioNombre, [c("negocioNombre", "Nombre"), c("negocioBajada", "Bajada"), c("negocioUbicacion", "Ubicación"),
         c("whatsapp", "WhatsApp que recibe los pedidos", { type: "tel" }, "Celular chileno, por ejemplo +56 9 y ocho números."), c("instagram", "Usuario de Instagram", { autocapitalize: "none" }),
         c("seccionDulces", "Nombre de la sección de cuchuflí, galletas y alfajores", {}, "Así la ve el cliente en el menú.")], "logoFotoId"),
+      formulario("Página de inicio", a.inicioTexto || a.nosotros || a.horarios ? "Con tus textos" : "Con textos automáticos", [
+        c("inicioTitulo", "Título", { maxlength: 120 }, "Vacío: se arma con la bajada y la ubicación."),
+        c("inicioTexto", "Frase de presentación", "largo", "Vacío: nombra tus categorías."),
+        c("inicioProducto", "Foto principal", { opciones: { "": "La primera del catálogo", ...Object.fromEntries(D.productos.filter(p => p.fotoUrl && !p.motivoOculto).map(p => [p.id, p.nombre])) } }, "Elige la foto de uno de tus productos."),
+        c("nosotros", "Quiénes somos", "largo", "Vacío: no se muestra."),
+        c("horarios", "Horarios", "largo", "Vacío: no se muestra.")]),
       formulario("Datos bancarios y abono", a.banco || "Sin completar", [c("banco", "Banco"), c("tipoCuenta", "Tipo de cuenta"), c("numeroCuenta", "Número de cuenta", entero), c("rut", "RUT"), c("titular", "Titular"), c("correo", "Correo", { type: "email" }), c("abonoPct", "Abono (% del total)", entero)]),
       seccion("Zonas de despacho", "zonas", "Agregar zona", [{ items: D.zonas, nuevo: {} }]),
       formulario("Armado de torta", "El cliente elige " + (a.maxSabores || 1) + (a.maxSabores > 1 ? " sabores" : " sabor"), [c("maxSabores", "Sabores de la casa que puede elegir por torta", entero, "Vacío: uno."),
@@ -602,7 +608,7 @@
     const foto = claveFoto && selectorFoto(a[claveFoto], D.logoUrl, "Logo");
     const partes = campos.map(c => {
       if (c.extra === "fechas") { const f = selectorFechas(a[c.clave]); lee[c.clave] = f.leer; return f.nodo; }
-      const e = h(c.extra === "largo" ? "textarea" : "input", { value: String(a[c.clave]), autocomplete: "off", ...(typeof c.extra === "object" ? c.extra : {}) });
+      const e = c.extra && c.extra.opciones ? elegir(c.extra.opciones, a[c.clave]) : h(c.extra === "largo" ? "textarea" : "input", { value: String(a[c.clave]), autocomplete: "off", ...(typeof c.extra === "object" ? c.extra : {}) });
       lee[c.clave] = () => e.value;
       return campo(c.texto, e, c.ayuda);
     });

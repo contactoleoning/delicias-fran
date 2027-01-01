@@ -54,6 +54,12 @@ var AJUSTES = {
   whatsapp: { tipo: 'whatsapp', inicial: '' },
   logoFotoId: { tipo: 'foto', inicial: '' },
   seccionDulces: { tipo: 'corto', inicial: 'Cuchuflí y dulces' },
+  // Página de inicio. Lo que queda vacío no se muestra o usa un texto armado con los demás datos.
+  inicioTitulo: { tipo: 'corto', inicial: '' },
+  inicioTexto: { tipo: 'texto', inicial: '' },
+  inicioProducto: { tipo: 'corto', inicial: '' },
+  nosotros: { tipo: 'texto', inicial: '' },
+  horarios: { tipo: 'texto', inicial: '' },
   temporadaActiva: { tipo: 'si', inicial: false },
   temporadaNombre: { tipo: 'corto', inicial: '' },
   disenoEspecialActivo: { tipo: 'si', inicial: false },
@@ -76,6 +82,7 @@ var AJUSTES = {
 };
 // Lo único de Ajustes que puede ver un visitante. Los datos bancarios no van aquí.
 var AJUSTES_PUBLICOS = ['negocioNombre', 'negocioBajada', 'negocioUbicacion', 'instagram', 'whatsapp', 'seccionDulces',
+  'inicioTitulo', 'inicioTexto', 'inicioProducto', 'nosotros', 'horarios',
   'temporadaActiva', 'temporadaNombre', 'disenoEspecialActivo', 'maxSabores', 'ingredientesIncluidos', 'maxIngredientes', 'mezclaSiempre', 'abonoPct', 'diasMinimos', 'fechasBloqueadas', 'condiciones'];
 
 // Propuesta inicial, ordenada por cercanía a Peñalolén. Se edita desde el administrador.
@@ -93,7 +100,7 @@ var DIAS_RECORDAR = 30; // si se marca "Mantener la sesión en este equipo"
 var INTENTOS_MAXIMOS = 8;
 var MINUTOS_BLOQUEO = 15;
 var VUELTAS_CLAVE = 1000;
-var LLAVE_CATALOGO = 'catalogo2'; // se cambia cuando cambia lo que se publica
+var LLAVE_CATALOGO = 'catalogo3'; // se cambia cuando cambia lo que se publica
 var SEGUNDOS_CATALOGO = 21600; // 6 horas, el máximo; se renueva con cada cambio
 var CARPETA_FOTOS = 'Delicias Fran - Fotos (públicas)';
 

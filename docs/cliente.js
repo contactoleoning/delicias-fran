@@ -8,7 +8,7 @@
   const MEDIDAS = { unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento" };
   const OTRA = "__otra";
 
-  let C = null, leido = 0, vista = "catalogo", nivel = "", mostrarErrores = false, fotoEspecial = null;
+  let C = null, leido = 0, vista = "inicio", nivel = "", mostrarErrores = false, fotoEspecial = null;
   let intento = "", enviado = null, llave = null; // pedido ya enviado y su {id, clave}
   const nuevo = () => ({ torta: { moldeId: "", tipoId: "", mezcla: false, opciones: [], disenoId: "" }, productos: {}, caja: {}, entrega: { modo: "retiro", comuna: "", otra: "" }, fecha: "" });
   let P = nuevo();
@@ -115,23 +115,23 @@
     const y = scrollY, foco = document.activeElement && document.activeElement.id;
     const k = calculo();
     const conTorta = C.moldes.length > 0 || productosDe("torta").length > 0, conCaja = C.caja.length > 0 || productosDe("caja").length > 0, conProductos = C.productos.length > 0;
-    const pestanas = [conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Elige o arma tu torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
+    const pestanas = [(conProductos || conTorta || conCaja) && ["inicio", "Inicio"], conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Elige o arma tu torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
     if (vista !== "pedido" && pestanas.length && !pestanas.some(p => p[0] === vista)) vista = pestanas[0][0];
 
     let cuerpo;
     if (vista === "pedido") cuerpo = verPedido(k);
     else if (!pestanas.length) cuerpo = h("div", { class: "vacio" }, h("h1", {}, "Estamos preparando el catálogo"), h("p", {}, "Vuelve pronto para ver nuestros productos y precios."));
-    else cuerpo = { catalogo: verCatalogo, torta: verTorta, caja: verCaja }[vista](k);
+    else cuerpo = { inicio: verInicio, catalogo: verCatalogo, torta: verTorta, caja: verCaja }[vista](k);
 
     app.replaceChildren(...[
       cabecera(),
-      h("main", { class: "pagina" },
+      h("main", { class: "pagina" + (vista === "inicio" ? " inicio" : "") },
         vista === "pedido" ? h("button", { id: "volver", onclick: () => ir(ultima || (pestanas.length ? pestanas[0][0] : "catalogo")) }, "← Seguir eligiendo")
-          : pestanas.length > 1 && h("nav", { class: "pestanas" + (pestanas.length === 3 ? " tres" : ""), role: "tablist", "aria-label": "Secciones" },
+          : pestanas.length > 1 && h("nav", { class: "pestanas" + (pestanas.length === 3 ? " tres" : pestanas.length === 4 ? " cuatro" : ""), role: "tablist", "aria-label": "Secciones" },
             pestanas.map(([id, t]) => h("button", { id: "tab-" + id, role: "tab", "aria-selected": String(vista === id), onclick: () => ir(id) }, t))),
         cuerpo),
       vista !== "pedido" && hayAlgo() && h("div", { class: "flotante" }, h("div", {},
-        vista === "catalogo" ? h("span", { class: "suave" }, "Tienes un pedido empezado")
+        vista === "catalogo" || vista === "inicio" ? h("span", { class: "suave" }, "Tienes un pedido empezado")
           : h("div", {}, h("span", { class: "suave" }, "Total hasta ahora"), h("strong", { "aria-live": "polite" }, pesos(k.total))),
         h("button", { id: "ver-pedido", class: "principal", onclick: () => ir("pedido") }, "Ver pedido")))
     ].filter(Boolean));
@@ -176,6 +176,52 @@
   }
   const ponerEn = (donde, k) => n => { if (n > 0) donde[k] = n; else delete donde[k]; };
 
+  /* ---------- Inicio ---------- */
+  // Todo sale de lo cargado en el administrador. Lo que falta no se muestra: aquí no se inventa nada.
+  const enlaceWhatsApp = (texto, clase) => C.ajustes.whatsapp && h("a", { class: clase, target: "_blank", rel: "noopener noreferrer",
+    href: "https://wa.me/" + C.ajustes.whatsapp + "?text=" + encodeURIComponent("Hola, quiero hacer una consulta.") }, texto);
+  const enLista = l => l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : l.join("");
+
+  function verInicio() {
+    const a = C.ajustes, conFoto = C.productos.filter(p => p.fotoUrl), principal = conFoto.find(p => p.id === a.inicioProducto) || conFoto[0];
+    const grupos = C.categorias.map(c => ({ c, items: C.productos.filter(p => p.categoriaId === c.id && !p.temporada) })).filter(g => g.items.length);
+    const lugares = comunas().map(c => c.nombre), nombres = enLista(grupos.map(g => g.c.nombre.toLowerCase()));
+    const puedePedir = C.moldes.length > 0 || productosDe("torta").length > 0;
+    const dias = a.diasMinimos > 0 && "Pide con al menos " + a.diasMinimos + (a.diasMinimos === 1 ? " día" : " días") + " de anticipación. ";
+    const pasos = [
+      ["Elige", "Mira el catálogo y escoge tu torta o tus dulces."],
+      ["Pon la fecha", (dias || "Dinos para cuándo lo necesitas. ") + (lugares.length ? "Puedes retirar o pedir despacho." : "")],
+      ["Envía tu pedido", "Ves el total al momento" + (a.abonoPct ? " y reservas con un abono del " + a.abonoPct + "%." : ".")],
+      ["Disfruta", (a.negocioUbicacion ? "Retira en " + a.negocioUbicacion : "Retira tu pedido") + (lugares.length ? ", o recíbelo en tu comuna." : ".")]
+    ];
+    return [
+      h("section", { class: "heroe" },
+        principal && h("div", { class: "heroe-foto" }, imagen(principal)),
+        h("div", { class: "heroe-texto" },
+          h("h1", {}, a.inicioTitulo || [a.negocioBajada, a.negocioUbicacion].filter(Boolean).join(" en ") || a.negocioNombre),
+          (a.inicioTexto || nombres) && h("p", { class: "parrafos" }, a.inicioTexto || nombres[0].toUpperCase() + nombres.slice(1) + " por encargo."),
+          h("div", { class: "heroe-botones" },
+            C.productos.length > 0 && h("button", { id: "ir-catalogo", class: "principal", onclick: () => ir("catalogo") }, "Ver catálogo"),
+            puedePedir && h("button", { id: "ir-torta", onclick: () => ir("torta") }, "Pedir una torta")))),
+      grupos.length > 1 && h("section", { class: "franja" }, h("h2", {}, "Lo que hacemos"),
+        h("div", { class: "variedades" }, grupos.map(g => {
+          const p = g.items.find(x => x.fotoUrl && x !== principal) || g.items.find(x => x.fotoUrl) || g.items[0];
+          return h("button", { id: "var-" + g.c.id, onclick: () => ir("catalogo", "cat-" + g.c.id) }, h("span", { class: "recorte" }, imagen(p, "")), h("span", {}, g.c.nombre));
+        }))),
+      h("section", { class: "franja rosada" }, h("h2", {}, "Cómo pedir"),
+        h("ol", { class: "pasos" }, pasos.map(([t, x]) => h("li", {}, h("h3", {}, t), h("p", {}, x))))),
+      a.nosotros && h("section", { class: "franja" }, h("h2", {}, "Quiénes somos"), h("p", { class: "parrafos lectura" }, a.nosotros)),
+      (a.horarios || lugares.length > 0) && h("section", { class: "franja datos" },
+        a.horarios && h("div", {}, h("h2", {}, "Horarios"), h("p", { class: "parrafos" }, a.horarios)),
+        lugares.length > 0 && h("div", {}, h("h2", {}, "Retiro y despacho"),
+          h("p", {}, (a.negocioUbicacion ? "Retiro en " + a.negocioUbicacion + ". " : "") + "Despacho a " + lugares.length + (lugares.length === 1 ? " comuna." : " comunas.")),
+          h("details", {}, h("summary", {}, "Ver comunas"), h("p", {}, enLista(lugares) + ".")))),
+      (a.whatsapp || a.instagram) && h("section", { class: "franja oscura" }, h("h2", {}, "¿Tienes una idea en mente?"), h("p", {}, "Escríbenos y la conversamos."),
+        h("div", { class: "heroe-botones" }, enlaceWhatsApp("Escribir por WhatsApp", "boton-claro"),
+          a.instagram && h("a", { class: "boton-borde", href: "https://instagram.com/" + encodeURIComponent(a.instagram), target: "_blank", rel: "noopener noreferrer" }, "@" + a.instagram)))
+    ];
+  }
+
   /* ---------- Catálogo ---------- */
   // El catálogo es una vitrina: solo foto, nombre y descripción, sin precios ni botones. Cada categoría se compra en su sección:
   // las que dicen "torta" en el nombre, en la de tortas; el resto, en la de dulces.
@@ -194,7 +240,7 @@
       temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(p => ficha(p)))),
       C.categorias.map(c => {
         const items = productos.filter(p => p.categoriaId === c.id && !p.temporada);
-        return items.length > 0 && h("section", { class: "bloque" },
+        return items.length > 0 && h("section", { class: "bloque", id: "cat-" + c.id },
           h("h2", {}, c.nombre),
           h("div", { class: "rejilla" }, items.map(p => ficha(p))));
       })
@@ -442,7 +488,7 @@
       llave = { id: r.id, clave: r.clave }; enviado = r.pedido;
       // La clave va después del #: el navegador no la envía a ningún servidor.
       history.replaceState(null, "", "#p=" + r.id + "." + r.clave);
-      P = nuevo(); intento = ""; mostrarErrores = false; vista = "catalogo"; datos.mensaje = "";
+      P = nuevo(); intento = ""; mostrarErrores = false; vista = "inicio"; datos.mensaje = "";
       try { sessionStorage.removeItem(LLAVE); } catch (e) { /* nada que borrar */ }
       const foto = fotoEspecial; fotoEspecial = null;
       pintar(); scrollTo(0, 0);
