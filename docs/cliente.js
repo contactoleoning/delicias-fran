@@ -88,7 +88,9 @@
   const hayAlgo = () => { const t = P.torta; return !!(t.moldeId || t.tipoId || t.opciones.length || t.disenoId || Object.keys(P.productos).length || Object.keys(P.caja).length); };
 
   /* ---------- Dibujo ---------- */
+  let quitado = null; // lo último que se quitó del pedido, para poder deshacer
   function guardar() {
+    quitado = null;
     intento = ""; // pedido distinto: ya no es un reintento
     try { sessionStorage.setItem(LLAVE, JSON.stringify(P)); } catch (e) { /* sin almacenamiento: sigue igual */ }
   }
@@ -99,7 +101,16 @@
     if (antes && ahora) antes.replaceWith(ahora); else if (antes) antes.remove(); else if (ahora) app.append(ahora);
     const r = document.getElementById("resumen-cuchufli");
     if (r) r.textContent = resumenCuchufli();
+    const t = document.getElementById("totales");
+    if (t) t.replaceWith(totales(calculo()));
+    subtotales.forEach((valor, e) => { e.textContent = pesos(valor()); });
   }
+  /** Quita algo del pedido y deja la opción de deshacer. */
+  function quitar(texto, fn) {
+    const copia = { texto, P: JSON.parse(JSON.stringify(P)), foto: fotoEspecial };
+    fn(); guardar(); quitado = copia; pintar(); scrollTo(0, 0);
+  }
+  function deshacer() { const q = quitado; P = q.P; fotoEspecial = q.foto; limpiar(); guardar(); pintar(); }
   let ultima = "";
   /** Cambia de sección. Con ancla, baja hasta esa parte. */
   function ir(v, ancla) {
@@ -463,11 +474,52 @@
   /* ---------- Pedido ---------- */
   function errorTelefono() { const n = datos.telefono.replace(/\D/g, ""); return /^(56)?9\d{8}$/.test(n) ? "" : "Escribe un celular chileno, por ejemplo +56 9 y ocho números."; }
 
+  const DE_TORTA = ["molde", "tipo", "sabor", "ingrediente", "extra", "opciones", "diseno"];
+  const subtotales = new Map(); // elemento → función que calcula su valor
+  const tortaMala = k => k.errores.some(x => DE_TORTA.includes(x.campo));
+  const lineaPedido = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, montoLinea(l)));
+  const totales = k => h("div", { id: "totales", "aria-live": "polite" },
+    k.lineas.filter(l => l.grupo === "entrega").map(lineaPedido),
+    h("div", { class: "linea total" }, h("span", {}, k.confirmar.length ? "Total sin lo por convenir" : "Total"), h("span", { class: "num" }, pesos(k.total))),
+    k.abono !== null && !tortaMala(k) && [
+      h("div", { class: "linea abono" }, h("span", {}, "Abono para reservar (" + C.ajustes.abonoPct + "%)"), h("span", { class: "num" }, pesos(k.abono))),
+      h("div", { class: "linea" }, h("span", {}, "Saldo"), h("span", { class: "num" }, pesos(k.saldo)))],
+    k.confirmar.length > 0 && h("p", { class: "nota" }, "Falta confirmar " + k.confirmar.join(" y ") + ". No pagas nada hasta que te enviemos el valor final."));
+
+  /** Lo elegido, una ficha por cosa: se puede cambiar la cantidad o quitarla. */
+  function carrito(k) {
+    subtotales.clear();
+    const t = P.torta, conTorta = t.moldeId || t.tipoId || t.opciones.length || t.disenoId, tipo = porId(C.tipos, t.tipoId), molde = porId(C.moldes, t.moldeId);
+    const deTorta = k.lineas.filter(l => l.grupo === "torta");
+    const fila = (item, detalle, precio, donde, clave, id) => {
+      const sub = h("strong", { class: "num" }, pesos(precio * donde[clave]));
+      subtotales.set(sub, () => precio * (donde[clave] || 0));
+      return h("article", { class: "item" }, imagen(item, ""),
+        h("div", { class: "item-texto" }, h("h3", {}, item.nombre), h("p", { class: "suave" }, detalle + pesos(precio) + " c/u")),
+        sub,
+        h("div", { class: "item-acciones" }, contador(id, item.nombre + (detalle ? ", " + detalle.replace(/: $/, "").toLowerCase() : ""), donde, clave),
+          h("button", { type: "button", class: "enlace", "aria-label": "Quitar " + item.nombre, onclick: () => quitar("Quitaste " + item.nombre + ".", () => { delete donde[clave]; }) }, "Quitar")));
+    };
+    return h("div", { class: "carrito" },
+      conTorta && h("article", { class: "item" }, tipo ? imagen(tipo, "") : h("div", { class: "marco" }, "Torta"),
+        h("div", { class: "item-texto" }, h("h3", {}, deTorta.length ? deTorta[0].texto : molde ? "Torta para " + molde.nombre : "Torta"),
+          deTorta.slice(1).map(l => h("p", { class: "suave" }, l.texto + (l.monto === 0 ? "" : ": " + montoLinea(l))))),
+        h("strong", { class: "num" }, pesos(deTorta.reduce((x, l) => x + (l.monto || 0), 0))),
+        h("div", { class: "item-acciones" }, h("button", { type: "button", id: "cambiar-torta", onclick: () => ir("torta", "armar") }, "Cambiar torta"),
+          h("button", { type: "button", class: "enlace", id: "quitar-del-pedido", onclick: () => quitar("Quitaste la torta.", () => { fotoEspecial = null; P.torta = nuevo().torta; }) }, "Quitar")),
+        tortaMala(k) && h("div", { class: "nota item-nota" }, h("p", {}, "Tu torta está incompleta: " + k.errores.filter(x => DE_TORTA.includes(x.campo)).map(x => x.texto).join(" ")),
+          h("button", { id: "completar", onclick: () => { ir("torta", "armar"); mostrarErrores = true; pintar(); } }, "Completar torta"))),
+      Object.keys(P.caja).map(c => { const [id, v] = c.split("|"), i = porId(C.caja, id); return fila(i, MEDIDAS[v] + ": ", i.precios[v], P.caja, c, "k-" + id + "-" + v); }),
+      Object.keys(P.productos).map(id => { const i = porId(C.productos, id); return fila(i, "", i.precios.unico, P.productos, id, "kp-" + id); }));
+  }
+
+  const avisoQuitado = () => quitado && h("div", { class: "nota deshacer", role: "status" }, h("span", {}, quitado.texto), h("button", { type: "button", id: "deshacer", onclick: deshacer }, "Deshacer"));
+
   function verPedido(k) {
-    if (!hayAlgo()) return h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta o algo dulce para empezar."));
+    if (!hayAlgo()) return [avisoQuitado(), h("div", { class: "vacio" }, h("h1", {}, "Tu pedido está vacío"), h("p", {}, "Elige una torta o algo dulce para empezar."),
+      h("div", { class: "heroe-botones" }, h("button", { type: "button", id: "vacio-torta", onclick: () => ir("torta") }, "Ver tortas"), h("button", { type: "button", id: "vacio-dulces", onclick: () => ir("caja") }, "Ver " + nombreDulces().toLowerCase())))];
     const e = P.entrega, a = C.ajustes;
     const falta = (...campos) => mostrarErrores && k.errores.filter(x => campos.includes(x.campo)).map(x => h("p", { class: "falta", role: "alert" }, x.texto));
-    const linea = l => h("div", { class: "linea" }, h("span", {}, l.texto), h("span", { class: "num" }, montoLinea(l)));
     // Los textos no redibujan la página: así no se pierde el cursor.
     const texto = (clave, etiqueta, props, error) => {
       const en = h(props.largo ? "textarea" : "input", { id: "d-" + clave, value: datos[clave], maxlength: props.largo ? 500 : 120, ...props, largo: null, oninput: () => { datos[clave] = en.value; } });
@@ -476,19 +528,13 @@
     const minima = window.fechaMinima(C, hoy());
     const opcionComuna = (valor, t) => { const o = h("option", { value: valor }, t); o.selected = e.comuna === valor; return o; };
     const otra = h("input", { id: "otra", value: e.otra, maxlength: 60, onchange: () => cambiar(() => { e.otra = otra.value.trim(); }) });
-    const conError = ["molde", "tipo", "sabor", "ingrediente", "extra", "opciones", "diseno"], tortaMal = k.errores.some(x => conError.includes(x.campo));
 
     return [
-      h("section", { class: "bloque" }, h("h1", {}, "Tu pedido"),
-        h("div", {}, k.lineas.map(linea)),
-        tortaMal && h("div", { class: "nota" }, h("p", {}, "Tu torta está incompleta: " + k.errores.filter(x => conError.includes(x.campo)).map(x => x.texto).join(" ")), h("br"), h("button", { id: "completar", onclick: () => { ir("torta", "armar"); mostrarErrores = true; pintar(); } }, "Completar torta")),
-        falta("caja", "productos"),
-        h("div", { "aria-live": "polite" },
-          h("div", { class: "linea total" }, h("span", {}, k.confirmar.length ? "Total sin lo por convenir" : "Total"), h("span", { class: "num" }, pesos(k.total))),
-          k.abono !== null && !tortaMal && [
-            h("div", { class: "linea abono" }, h("span", {}, "Abono para reservar (" + a.abonoPct + "%)"), h("span", { class: "num" }, pesos(k.abono))),
-            h("div", { class: "linea" }, h("span", {}, "Saldo"), h("span", { class: "num" }, pesos(k.saldo)))],
-          k.confirmar.length > 0 && h("p", { class: "nota" }, "Falta confirmar " + k.confirmar.join(" y ") + ". No pagas nada hasta que te enviemos el valor final."))),
+      avisoQuitado(),
+      h("section", { class: "bloque" },
+        h("div", { class: "titulo-fila" }, h("h1", {}, "Tu pedido"),
+          h("button", { type: "button", id: "vaciar", onclick: () => quitar("Descartaste todo el pedido.", () => { fotoEspecial = null; P = nuevo(); }) }, "Descartar todo")),
+        carrito(k), falta("caja", "productos"), totales(k)),
 
       h("fieldset", {}, h("legend", {}, "Entrega"),
         h("div", { class: "opciones dos-col" },
@@ -540,7 +586,7 @@
       llave = { id: r.id, clave: r.clave }; enviado = r.pedido;
       // La clave va después del #: el navegador no la envía a ningún servidor.
       history.replaceState(null, "", "#p=" + r.id + "." + r.clave);
-      P = nuevo(); intento = ""; mostrarErrores = false; vista = "inicio"; datos.mensaje = "";
+      P = nuevo(); intento = ""; quitado = null; mostrarErrores = false; vista = "inicio"; datos.mensaje = "";
       try { sessionStorage.removeItem(LLAVE); } catch (e) { /* nada que borrar */ }
       const foto = fotoEspecial; fotoEspecial = null;
       pintar(); scrollTo(0, 0);

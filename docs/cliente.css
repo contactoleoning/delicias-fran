@@ -67,6 +67,20 @@ fieldset > .suave { margin-top: -6px; }
 @media (min-width: 700px) { .rejilla.dulces { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); column-gap: 20px; } .forma { max-width: 608px; } }
 @media (max-width: 420px) { .submenu { display: grid; grid-template-columns: 1fr 1fr; } .submenu button { padding: 0 8px; } }
 
+/* Pedido: una ficha por cosa elegida */
+.carrito { display: grid; }
+.item { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px 14px; padding: 16px 0; border-top: 1px solid var(--linea); }
+.item:last-child { border-bottom: 1px solid var(--linea); }
+.item > .marco { width: 84px; height: 84px; grid-row: span 2; }
+.item-texto { display: grid; gap: 4px; align-content: start; }
+.item h3 { font-size: 16px; overflow-wrap: anywhere; }
+.item > strong { font: 600 16px var(--titulo); }
+.item-acciones { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.item-acciones .contador { width: 156px; }
+.item-nota { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; }
+.enlace { border: 0; background: none; padding: 0 8px; color: var(--rojo); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
+.deshacer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vacio .heroe-botones { justify-content: center; }
 .linea { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
 .linea span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .linea .num { white-space: nowrap; font-weight: 600; }
