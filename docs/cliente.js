@@ -69,6 +69,7 @@
     return fuera;
   }
 
+  const TRABAJOS = "Lo que hemos hecho"; // la vitrina de trabajos: solo para mirar, al final del menú
   const nombreDulces = () => C.ajustes.seccionDulces || "Cuchuflí y dulces";
   const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const comunas = () => [...C.zonas.flatMap(z => z.comunas.map(c => ({ nombre: c, valor: z.precios.valor }))), ...C.comunasConvenir.map(c => ({ nombre: c, valor: null }))]
@@ -137,12 +138,12 @@
     const y = scrollY, foco = document.activeElement && document.activeElement.id;
     const k = calculo();
     const conTorta = C.moldes.length > 0 || productosDe("torta").length > 0, conCaja = C.caja.length > 0 || productosDe("caja").length > 0, conProductos = C.productos.length > 0;
-    const pestanas = [(conProductos || conTorta || conCaja) && ["inicio", "Inicio"], conProductos && ["catalogo", "Catálogo"], conTorta && ["torta", "Elige o arma tu torta"], conCaja && ["caja", nombreDulces()]].filter(Boolean);
+    const pestanas = [(conProductos || conTorta || conCaja) && ["inicio", "Inicio"], conTorta && ["torta", "Elige o arma tu torta"], conCaja && ["caja", nombreDulces()], conProductos && ["catalogo", TRABAJOS]].filter(Boolean);
     if (vista !== "pedido" && pestanas.length && !pestanas.some(p => p[0] === vista)) vista = pestanas[0][0];
 
     let cuerpo;
     if (vista === "pedido") cuerpo = verPedido(k);
-    else if (!pestanas.length) cuerpo = h("div", { class: "vacio" }, h("h1", {}, "Estamos preparando el catálogo"), h("p", {}, "Vuelve pronto para ver nuestros productos y precios."));
+    else if (!pestanas.length) cuerpo = h("div", { class: "vacio" }, h("h1", {}, "Estamos preparando la página"), h("p", {}, "Vuelve pronto para ver nuestros productos y precios."));
     else cuerpo = { inicio: verInicio, catalogo: verCatalogo, torta: verTorta, caja: verCaja }[vista](k);
 
     app.replaceChildren(...[
@@ -226,7 +227,7 @@
     const puedePedir = C.moldes.length > 0 || productosDe("torta").length > 0;
     const dias = a.diasMinimos > 0 && "Pide con al menos " + a.diasMinimos + (a.diasMinimos === 1 ? " día" : " días") + " de anticipación. ";
     const pasos = [
-      ["Elige", "Mira el catálogo y escoge tu torta o tus dulces."],
+      ["Elige", "Escoge tu torta o tus dulces."],
       ["Pon la fecha", (dias || "Dinos para cuándo lo necesitas. ") + (lugares.length ? "Puedes retirar o pedir despacho." : "")],
       ["Envía tu pedido", "Ves el total al momento" + (a.abonoPct ? " y reservas con un abono del " + a.abonoPct + "%." : ".")],
       ["Disfruta", (a.negocioUbicacion ? "Retira en " + a.negocioUbicacion : "Retira tu pedido") + (lugares.length ? ", o recíbelo en tu comuna." : ".")]
@@ -238,8 +239,8 @@
           h("h1", {}, a.inicioTitulo || [a.negocioBajada, a.negocioUbicacion].filter(Boolean).join(" en ") || a.negocioNombre),
           (a.inicioTexto || nombres) && h("p", { class: "parrafos" }, a.inicioTexto || nombres[0].toUpperCase() + nombres.slice(1) + " por encargo."),
           h("div", { class: "heroe-botones" },
-            C.productos.length > 0 && h("button", { id: "ir-catalogo", class: "principal", onclick: () => ir("catalogo") }, "Ver catálogo"),
-            puedePedir && h("button", { id: "ir-torta", onclick: () => ir("torta") }, "Pedir una torta")))),
+            puedePedir && h("button", { id: "ir-torta", class: "principal", onclick: () => ir("torta") }, "Pedir una torta"),
+            C.productos.length > 0 && h("button", { id: "ir-catalogo", onclick: () => ir("catalogo") }, TRABAJOS)))),
       grupos.length > 1 && h("section", { class: "franja" }, h("h2", {}, "Lo que hacemos"),
         h("div", { class: "variedades" }, grupos.map(g => {
           const p = g.items.find(x => x.fotoUrl && x !== principal) || g.items.find(x => x.fotoUrl) || g.items[0];
@@ -247,7 +248,6 @@
         }))),
       h("section", { class: "franja rosada" }, h("h2", {}, "Cómo pedir"),
         h("ol", { class: "pasos" }, pasos.map(([t, x]) => h("li", {}, h("h3", {}, t), h("p", {}, x))))),
-      a.nosotros && h("section", { class: "franja" }, h("h2", {}, "Quiénes somos"), h("p", { class: "parrafos lectura" }, a.nosotros)),
       (a.horarios || lugares.length > 0) && h("section", { class: "franja datos" },
         a.horarios && h("div", {}, h("h2", {}, "Horarios"), h("p", { class: "parrafos" }, a.horarios)),
         lugares.length > 0 && h("div", {}, h("h2", {}, "Retiro y despacho"),
@@ -274,6 +274,8 @@
   function verCatalogo() {
     const productos = C.productos, temporada = productos.filter(p => p.temporada);
     return [
+      h("div", { class: "bloque" }, h("h1", {}, TRABAJOS), h("p", { class: "suave" }, "Una muestra de nuestros trabajos. Para pedir, entra a las secciones de tortas o dulces.")),
+      C.ajustes.nosotros && h("section", { class: "bloque nosotros" }, h("h2", {}, "Quiénes somos"), h("p", { class: "parrafos" }, C.ajustes.nosotros)),
       temporada.length > 0 && h("section", { class: "bloque temporada" }, h("h2", {}, C.ajustes.temporadaNombre || "Temporada"), h("div", { class: "rejilla" }, temporada.map(p => ficha(p)))),
       C.categorias.map(c => {
         const items = productos.filter(p => p.categoriaId === c.id && !p.temporada);
@@ -702,7 +704,7 @@
       usarCatalogo(r.catalogo);
       pintar();
     } catch (e) {
-      app.replaceChildren(h("div", { class: "vacio" }, h("h1", {}, "No pudimos cargar el catálogo"), h("p", {}, "Revisa tu internet e intenta de nuevo."), h("button", { onclick: iniciar }, "Reintentar")));
+      app.replaceChildren(h("div", { class: "vacio" }, h("h1", {}, "No pudimos cargar la página"), h("p", {}, "Revisa tu internet e intenta de nuevo."), h("button", { onclick: iniciar }, "Reintentar")));
     }
     window.PORTADA.abrir();
   }
@@ -720,6 +722,10 @@
     const f = document.activeElement;
     if (Date.now() - leido > 55000 && !(f && f.matches("input:not([type=radio]):not([type=checkbox]),textarea,select"))) document.dispatchEvent(new Event("visibilitychange"));
   }, 15000);
+  // El borde grueso de selección es para quien navega con teclado; con mouse o dedo no hace falta.
+  const raiz = document.documentElement;
+  addEventListener("pointerdown", () => raiz.classList.add("con-puntero"), true);
+  addEventListener("keydown", ev => { if (ev.key === "Tab" || ev.key.startsWith("Arrow")) raiz.classList.remove("con-puntero"); }, true);
   window.addEventListener("hashchange", async () => { try { if (await abrirLink()) { pintar(); scrollTo(0, 0); } } catch (e) { avisar(e.message, true); } });
   iniciar();
   // Las elecciones se conservan al recargar; el nombre, teléfono y foto no, así que con ellos escritos se espera.

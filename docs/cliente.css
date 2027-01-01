@@ -8,6 +8,9 @@
 .principal { background: var(--rosa-texto); border-color: var(--rosa-texto); }
 .pagina { padding-bottom: 120px; gap: 24px; }
 .bloque { display: grid; gap: 12px; }
+.con-puntero button:focus-visible { outline: none; }
+.nosotros { background: var(--fondo-suave); border-radius: 16px; padding: 20px; }
+.nosotros p { font-size: 17px; line-height: 1.5; }
 .temporada { background: var(--rosa-claro); border-radius: 16px; padding: 16px; }
 
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 12px; }

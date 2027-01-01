@@ -124,8 +124,8 @@
       seccion("Diseños", "disenos", "Agregar diseño", porCampo("disenos", "nivel", NIVELES)),
       seccion("Galletas, alfajores, cuchuflí y cajitas", "caja", "Agregar", porCampo("caja", "tipo", TIPOS_CAJA), "Cada grupo es una pestaña en la sección de dulces. Mientras no tenga productos con precio, el cliente ve un aviso para escribir por WhatsApp."),
       seccion("Categorías", "categorias", "Agregar categoría", [{ items: D.categorias, nuevo: {} }]),
-      seccion("Productos del catálogo", "productos", "Agregar producto", D.categorias.map(c => ({ titulo: c.nombre, items: D.productos.filter(p => p.categoriaId === c.id), nuevo: { categoriaId: c.id } })),
-        "Todos se ven en el catálogo, tengan precio o no. Si les pones precio, además se pueden comprar: en la sección de tortas si la categoría lleva la palabra Torta; si no, en la de dulces."));
+      seccion("Lo que hemos hecho (solo para mirar)", "productos", "Agregar producto", D.categorias.map(c => ({ titulo: c.nombre, items: D.productos.filter(p => p.categoriaId === c.id), nuevo: { categoriaId: c.id } })),
+        "Es la última sección de la página. Aquí se ven todos, tengan precio o no. Si les pones precio, además se pueden comprar: en la sección de tortas si la categoría lleva la palabra Torta; si no, en la de dulces."));
   }
 
   function interruptor(titulo, texto, clave) {
@@ -590,8 +590,8 @@
       formulario("Página de inicio", a.inicioTexto || a.nosotros || a.horarios ? "Con tus textos" : "Con textos automáticos", [
         c("inicioTitulo", "Título", { maxlength: 120 }, "Vacío: se arma con la bajada y la ubicación."),
         c("inicioTexto", "Frase de presentación", "largo", "Vacío: nombra tus categorías."),
-        c("inicioProducto", "Foto principal", { opciones: { "": "La primera del catálogo", ...Object.fromEntries(D.productos.filter(p => p.fotoUrl && !p.motivoOculto).map(p => [p.id, p.nombre])) } }, "Elige la foto de uno de tus productos."),
-        c("nosotros", "Quiénes somos", "largo", "Vacío: no se muestra."),
+        c("inicioProducto", "Foto principal", { opciones: { "": "La primera de la lista", ...Object.fromEntries(D.productos.filter(p => p.fotoUrl && !p.motivoOculto).map(p => [p.id, p.nombre])) } }, "Elige la foto de uno de tus productos."),
+        c("nosotros", "Quiénes somos", "largo", "Sale al comienzo de «Lo que hemos hecho». Vacío: no se muestra."),
         c("horarios", "Horarios", "largo", "Vacío: no se muestra.")]),
       formulario("Datos bancarios y abono", a.banco || "Sin completar", [c("banco", "Banco"), c("tipoCuenta", "Tipo de cuenta"), c("numeroCuenta", "Número de cuenta", entero), c("rut", "RUT"), c("titular", "Titular"), c("correo", "Correo", { type: "email" }), c("abonoPct", "Abono (% del total)", entero)]),
       seccion("Zonas de despacho", "zonas", "Agregar zona", [{ items: D.zonas, nuevo: {} }]),

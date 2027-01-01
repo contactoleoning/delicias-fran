@@ -107,7 +107,7 @@ details form.cuerpo { padding: 0; }
 .fila .acciones .crece:first-child:not(:only-child) { flex: 0 0 76px; }
 .pestanas.tres { grid-template-columns: repeat(3, 1fr); }
 .pestanas.tres button { padding: 0 4px; }
-.pestanas.cuatro { grid-template-columns: 1fr 1.2fr 1.6fr 1fr; }
+.pestanas.cuatro { grid-template-columns: .9fr 1.5fr .9fr 1.4fr; }
 .pestanas.cuatro button { padding: 0 2px; }
 @media (max-width: 480px) { .pestanas.cuatro button { font-size: 13px; } }
 /* Pedidos en el administrador */
