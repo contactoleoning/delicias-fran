@@ -37,7 +37,7 @@
     const cambio = JSON.stringify(c) !== JSON.stringify(C), antes = C && calculo().total;
     C = c; leido = Date.now();
     elegirLogo(c.ajustes.logoUrl);
-    document.title = (c.ajustes.negocioNombre || "Pedidos") + " | Pedidos";
+    document.title = [c.ajustes.negocioNombre || "Pedidos", [c.ajustes.negocioBajada, c.ajustes.negocioUbicacion].filter(Boolean).join(" en ")].filter(Boolean).join(" | ");
     const quitados = limpiar();
     if (cambio && quitados.length) avisar("Ya no se ofrece: " + [...new Set(quitados)].join(", ") + ". Lo quitamos de tu pedido.", true);
     else if (cambio && antes !== null && antes !== calculo().total) avisar("La tienda actualizó sus precios. Revisa el total.", true);
