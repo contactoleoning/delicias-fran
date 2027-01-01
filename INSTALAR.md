@@ -45,3 +45,10 @@ Celular y computador usan los mismos datos. Con el administrador abierto, los ca
 Si pierdes el celular, cambia la clave desde el menú de la hoja: eso cierra la sesión en todos los equipos.
 
 Antes de cada publicación corre `python3 dev/sellar.py`: pone el sello de versión para que las páginas abiertas se actualicen solas.
+
+## Dirección y alojamiento
+
+- La página vive en `https://deliciasfran.cl` y el administrador en `https://deliciasfran.cl/admin/`.
+- El dominio está inscrito en NIC Chile y usa los servidores de nombre de Cloudflare.
+- Cloudflare publica la carpeta `docs/` cada vez que se sube un cambio a la rama `main` (ver `wrangler.jsonc`).
+- GitHub Pages sigue encendido solo para llevar la dirección antigua a la nueva (`docs/mudanza.js`). No se debe apagar mientras haya clientes con links de pedidos antiguos.
