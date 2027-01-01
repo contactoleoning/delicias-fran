@@ -1,0 +1,6 @@
+// Cloudflare publica la carpeta docs/ tal como está, igual que GitHub Pages.
+{
+  "name": "delicias-fran",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./docs" }
+}

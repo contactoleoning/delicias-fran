@@ -1,4 +1,4 @@
-# Reglas para Cloudflare Pages. GitHub Pages no usa este archivo.
+# Reglas para Cloudflare. GitHub Pages no usa este archivo.
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
@@ -12,5 +12,5 @@
   Cache-Control: no-store
 
 # La dirección de prueba no debe salir en Google: solo el dominio propio.
-https://:project.pages.dev/*
+https://delicias-fran.contactoleoning.workers.dev/*
   X-Robots-Tag: noindex
