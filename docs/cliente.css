@@ -51,11 +51,21 @@ fieldset legend { font-size: 18px; }
 fieldset > .suave { margin-top: -6px; }
 .falta { color: var(--rojo); font-size: 15px; }
 
-.caja-item { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--linea); }
-
-.caja-item > div:not(.marco) { flex: 1; min-width: 0; display: grid; gap: 8px; }
-.caja-item > .marco { width: 84px; height: 84px; border-radius: 10px; flex: none; }
-.medida { display: grid; grid-template-columns: 1fr 148px; align-items: center; gap: 12px; }
+/* Dulces: submenú y tarjetas */
+.submenu { display: flex; flex-wrap: wrap; gap: 10px; }
+.submenu button { min-height: 52px; padding: 0 22px; border-radius: 99px; border-color: var(--borde); font-size: 16px; }
+.submenu [aria-selected=true] { background: var(--rosa-texto); border-color: var(--rosa-texto); color: #fff; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rejilla.dulces { gap: 10px 16px; }
+/* Foto, nombre y venta quedan a la misma altura en toda la fila. */
+.dulces .producto { grid-row: span 3; grid-template-rows: subgrid; align-content: stretch; gap: 10px; padding-bottom: 20px; }
+.dulces .producto > div:nth-child(2) { display: grid; gap: 4px; align-content: start; justify-items: start; }
+.venta { display: grid; gap: 12px; align-content: start; }
+.medida { display: grid; gap: 8px; }
+.medida .num { white-space: nowrap; }
+.dulces h3 { font-size: 16px; }
+@media (min-width: 700px) { .rejilla.dulces { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); column-gap: 20px; } .forma { max-width: 608px; } }
+@media (max-width: 420px) { .submenu { display: grid; grid-template-columns: 1fr 1fr; } .submenu button { padding: 0 8px; } }
 
 .linea { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
 .linea span:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -115,8 +125,10 @@ fieldset > .suave { margin-top: -6px; }
 .pestanas button, .titulo-fila h1 { text-wrap: balance; }
 
 /* Inicio: franjas de lado a lado; el contenido llega hasta 1040 px */
-.pagina.inicio { max-width: 1072px; gap: 0; padding-bottom: 0; }
-.inicio .pestanas { width: 100%; max-width: 608px; justify-self: center; margin-bottom: 24px; }
+.pagina.ancha { max-width: 1072px; }
+.ancha > .pestanas { width: 100%; max-width: 608px; justify-self: center; }
+.pagina.inicio { gap: 0; padding-bottom: 0; }
+.inicio > .pestanas { margin-bottom: 24px; }
 .inicio h2 { font-size: 24px; line-height: 1.15; }
 .inicio p { font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
 .heroe { display: grid; gap: 20px; align-items: center; padding-bottom: 40px; }

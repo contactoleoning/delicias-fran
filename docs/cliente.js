@@ -4,8 +4,8 @@
   const app = document.getElementById("app");
   const LLAVE = "deliciasFranPedido";
   const NIVELES = { basico: "Básico", medio: "Medio", premium: "Premium" };
-  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí" };
-  const MEDIDAS = { unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento" };
+  const TIPOS_CAJA = { galleta: "Galletas", alfajor: "Alfajores", cuchufli: "Cuchuflí", caja_cuchufli: "Cajas de cuchuflí" };
+  const MEDIDAS = { unidad: "Unidad", pack3: "Bolsita de 3", docena: "Docena", ciento: "Ciento", caja: "Caja" };
   const OTRA = "__otra";
 
   let C = null, leido = 0, vista = "inicio", nivel = "", mostrarErrores = false, fotoEspecial = null;
@@ -136,7 +136,7 @@
 
     app.replaceChildren(...[
       cabecera(),
-      h("main", { class: "pagina" + (vista === "inicio" ? " inicio" : "") },
+      h("main", { class: "pagina" + (vista === "inicio" ? " ancha inicio" : vista === "caja" ? " ancha" : "") },
         vista === "pedido" ? h("button", { id: "volver", onclick: () => ir(ultima || (pestanas.length ? pestanas[0][0] : "catalogo")) }, "← Seguir eligiendo")
           : pestanas.length > 1 && h("nav", { class: "pestanas" + (pestanas.length === 3 ? " tres" : pestanas.length === 4 ? " cuatro" : ""), role: "tablist", "aria-label": "Secciones" },
             pestanas.map(([id, t]) => h("button", { id: "tab-" + id, role: "tab", "aria-selected": String(vista === id), onclick: () => ir(id) }, t))),
@@ -410,7 +410,8 @@
 
   /* ---------- Armar caja ---------- */
   // El cuchuflí se vende en bolsitas de 3; suelto, para cantidades especiales. Se elige una forma y cada sabor muestra un solo contador.
-  let forma = "pack3";
+  let forma = "pack3", dulce = ""; // dulce: pestaña abierta en la sección
+  const simple = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   const FORMAS = { pack3: ["En bolsitas de 3", "Cada bolsita trae 3 cuchuflí del mismo sabor."], unidad: ["Por unidad", "Para cantidades especiales: escribe cuántos cuchuflí quieres de cada sabor."] };
   const plural = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
   const sueltos = n => plural(n, "suelto", "sueltos"), bolsitas = n => plural(n, "bolsita", "bolsitas");
@@ -432,19 +433,31 @@
       return [tiene(i, forma) ? medida(i, forma) : h("p", { class: "suave" }, forma === "pack3" ? "Este sabor se vende solo por unidad." : "Este sabor se vende solo en bolsitas."),
         lleva && h("p", { class: "suave" }, "También llevas " + (otra === "pack3" ? bolsitas(lleva) : sueltos(lleva)) + ".")];
     };
-    return [h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), C.caja.length > 0 && h("p", { class: "suave" }, "Elige cuántos quieres de cada uno. El total se suma solo.")),
-      Object.keys(TIPOS_CAJA).map(tipo => {
-        const items = porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios));
-        return items.length > 0 && h("section", {}, h("h2", {}, TIPOS_CAJA[tipo]),
-          tipo === "cuchufli" && elegirForma && h("div", { class: "forma" },
-            h("div", { class: "pestanas", role: "tablist", "aria-label": "¿Cómo quieres los cuchuflí?" }, Object.keys(FORMAS).map(f => h("button", { type: "button", id: "forma-" + f, role: "tab", "aria-selected": String(f === forma), onclick: () => { forma = f; pintar(); } }, FORMAS[f][0]))),
-            h("p", { class: "suave" }, FORMAS[forma][1]),
-            h("p", { class: "nota", id: "resumen-cuchufli", "aria-live": "polite" }, resumenCuchufli())),
-          items.map(i => h("article", { class: "caja-item" },
-            i.fotoUrl && imagen(i),
-            h("div", {}, h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
-              i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible")) : medidas(i)))));
-      }), ventaDe("caja")];
+    const tarjeta = (i, venta) => h("article", { class: "producto" + (i.noDisponible ? " pausado" : "") }, imagen(i),
+      h("div", {}, h("h3", {}, i.nombre), i.descripcion && h("p", { class: "suave" }, i.descripcion), i.temporada && h("span", { class: "chip" }, C.ajustes.temporadaNombre || "Temporada")),
+      h("div", { class: "venta" }, i.noDisponible ? h("span", {}, h("span", { class: "chip pausa" }, "No disponible")) : venta(i)));
+    const ventaProducto = p => h("div", { class: "medida" }, h("strong", { class: "num" }, pesos(p.precios.unico)), contador("p-" + p.id, p.nombre, P.productos, p.id));
+
+    // Un grupo por tipo de dulce y uno por cada categoría del catálogo que tenga precios. Si se llaman igual, van juntos.
+    const grupos = Object.keys(TIPOS_CAJA).map(tipo => ({ id: tipo, nombre: TIPOS_CAJA[tipo], dulces: porPrecio(C.caja.filter(i => i.tipo === tipo), i => menor(i.precios)), productos: [] }));
+    C.categorias.filter(c => seccionDe(c) === "caja").forEach(c => {
+      const productos = productosDe("caja").filter(p => p.categoriaId === c.id), igual = grupos.find(g => simple(g.nombre) === simple(c.nombre));
+      if (igual) igual.productos = igual.productos.concat(productos); else grupos.push({ id: c.id, nombre: c.nombre, dulces: [], productos });
+    });
+    // Los tipos de dulce se ven siempre; una categoría del catálogo, solo si tiene algo en venta. Se abre el primero con productos.
+    const tiene1 = x => x.dulces.length || x.productos.length, pestanas = grupos.filter(x => TIPOS_CAJA[x.id] || tiene1(x));
+    const g = pestanas.find(x => x.id === dulce) || pestanas.find(tiene1);
+    return [
+      h("div", { class: "bloque" }, h("h1", {}, nombreDulces()), h("p", { class: "suave" }, "Elige cuántos quieres de cada uno. El total se suma solo.")),
+      h("div", { class: "submenu", role: "tablist", "aria-label": "Tipos de dulces" }, pestanas.map(x => h("button", { type: "button", id: "dulce-" + x.id, role: "tab", "aria-selected": String(x === g), onclick: () => { dulce = x.id; pintar(); } }, x.nombre))),
+      h("section", {}, h("h2", { class: "oculto" }, g.nombre),
+        g.id === "cuchufli" && elegirForma && h("div", { class: "forma" },
+          h("div", { class: "pestanas", role: "tablist", "aria-label": "¿Cómo quieres los cuchuflí?" }, Object.keys(FORMAS).map(f => h("button", { type: "button", id: "forma-" + f, role: "tab", "aria-selected": String(f === forma), onclick: () => { forma = f; pintar(); } }, FORMAS[f][0]))),
+          h("p", { class: "suave" }, FORMAS[forma][1]),
+          h("p", { class: "nota", id: "resumen-cuchufli", "aria-live": "polite" }, resumenCuchufli())),
+        tiene1(g) ? h("div", { class: "rejilla dulces" }, g.dulces.map(i => tarjeta(i, medidas)), g.productos.map(p => tarjeta(p, ventaProducto)))
+          : h("div", { class: "vacio" }, h("p", {}, "Estamos preparando esta sección. Si buscas " + g.nombre.toLowerCase() + ", escríbenos."), enlaceWhatsApp("Escribir por WhatsApp", "boton-verde")))
+    ];
   }
 
   /* ---------- Pedido ---------- */

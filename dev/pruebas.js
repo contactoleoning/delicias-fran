@@ -320,5 +320,7 @@ es('galleta sin pack', publico().caja.find(x => x.id === GA).precios, { unidad: 
 guardar('caja', Object.assign({}, de('caja', GA), { tipo: 'cuchufli', precios: { unidad: 1, pack3: 7 } }));
 es('al cambiar de tipo se ajustan los precios', publico().caja.find(x => x.id === GA).precios, { unidad: 1, pack3: 7 });
 es('página de inicio', (api('guardarAjustes', { valores: { nosotros: 'Somos\ndos', horarios: 'Lunes', inicioTitulo: 'T', inicioProducto: 'x1' } }), ['nosotros', 'horarios', 'inicioTitulo', 'inicioTexto', 'inicioProducto'].map(k => publico().ajustes[k])), ['Somos\ndos', 'Lunes', 'T', '', 'x1']);
+var KC = guardar('caja', { nombre: 'Caja 12', tipo: 'caja_cuchufli', precios: { caja: 6000, unidad: 1 } }).id;
+es('caja de cuchuflí', [publico().caja.find(x => x.id === KC).precios, (c => [c.errores.length, c.lineas[0].texto, c.lineas[0].monto])(coti({ caja: [{ id: KC, variante: 'caja', cantidad: 2 }], fecha: F }))], [{ caja: 6000 }, [0, 'Caja 12, caja x 2', 12000]]);
 es('nombre de la sección', [publico().ajustes.seccionDulces, (api('guardarAjustes', { valores: { seccionDulces: 'Otro' } }), publico().ajustes.seccionDulces)], ['Cuchuflí y dulces', 'Otro']);
 print(ok + ' pruebas bien, ' + mal + ' con falla');

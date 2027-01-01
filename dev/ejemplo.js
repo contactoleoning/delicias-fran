@@ -15,6 +15,8 @@ function cargarEjemplo(fotos) {
   D.categorias.slice(0, 2).forEach((c, i) => { g('productos', { nombre: 'Producto ejemplo ' + (i * 2 + 1), categoriaId: c.id, fotoId: foto(), precios: { unico: 12000 } }); g('productos', { nombre: 'Producto ejemplo ' + (i * 2 + 2), categoriaId: c.id, noDisponible: i === 1, precios: { unico: 9000 } }); });
   const cate = nombre => (D.categorias.find(c => c.nombre === nombre) || { id: 0 }).id || g('categorias', { nombre });
   ['Cuchuflí', 'Queques'].forEach(c => g('productos', { nombre: 'Solo para ver ' + c, categoriaId: cate(c), fotoId: foto() }));
+  g('caja', { tipo: 'caja_cuchufli', nombre: 'Caja surtida ejemplo', fotoId: foto(), precios: { caja: 6000 } });
+  ['Galletas', 'Cajas de regalo'].forEach(c => g('productos', { nombre: 'Con precio ' + c, categoriaId: cate(c), fotoId: foto(), precios: { unico: 7000 } }));
   D.zonas.slice(0, 3).forEach((z, i) => g('zonas', { ...z, precios: { valor: 2000 + i * 1500 } }));
   api('guardarAjustes', { valores: { abonoPct: 50, diasMinimos: 3, maxSabores: 1, disenoEspecialActivo: true, vigenciaDias: 7, whatsapp: '900000000', banco: 'Banco Ejemplo', tipoCuenta: 'Cuenta vista', numeroCuenta: '000000', rut: '1-9', titular: 'Titular Ejemplo', condiciones: 'Condición de ejemplo.' } });
 }

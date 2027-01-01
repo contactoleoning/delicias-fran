@@ -30,7 +30,7 @@ var ENTIDADES = {
   },
   caja: {
     hoja: 'ProductosCaja',
-    campos: { tipo: ['galleta', 'alfajor', 'cuchufli'], descripcion: 'texto', fotoId: 'foto', temporada: 'si' },
+    campos: { tipo: ['galleta', 'alfajor', 'cuchufli', 'caja_cuchufli'], descripcion: 'texto', fotoId: 'foto', temporada: 'si' },
     variantes: 'caja', cero: false
   },
   disenos: {
@@ -41,7 +41,7 @@ var ENTIDADES = {
   zonas: { hoja: 'Zonas', campos: { comunas: 'lista' }, variantes: ['valor'], cero: true }
 };
 // El cuchuflí se vende por unidad o en bolsita de 3 del mismo sabor.
-var VARIANTES_CAJA = { cuchufli: ['unidad', 'pack3'], galleta: ['unidad', 'docena', 'ciento'], alfajor: ['unidad', 'docena', 'ciento'] };
+var VARIANTES_CAJA = { cuchufli: ['unidad', 'pack3'], galleta: ['unidad', 'docena', 'ciento'], alfajor: ['unidad', 'docena', 'ciento'], caja_cuchufli: ['caja'] };
 var CAMPOS_BASE = ['id', 'nombre', 'orden', 'oculto', 'noDisponible'];
 var COLUMNAS_PRECIOS = ['itemId', 'variante', 'precio', 'actualizado', 'entidad'];
 var PRECIO_MAXIMO = 10000000;
@@ -718,7 +718,7 @@ function calcularPedido(cat, pedido, hoy) {
     error(campo, 'Revisa las cantidades: deben ir de 1 a 999.');
     return false;
   }
-  var medidas = { unidad: 'unidad', pack3: 'bolsita de 3', docena: 'docena', ciento: 'ciento' };
+  var medidas = { unidad: 'unidad', pack3: 'bolsita de 3', docena: 'docena', ciento: 'ciento', caja: 'caja' };
   lista(p.caja).forEach(function (c) {
     var i = c && buscar(cat.caja, c.id);
     if (!sirve(i, 'caja') || !cantidad(c.cantidad, 'caja')) return;
